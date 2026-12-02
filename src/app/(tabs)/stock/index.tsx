@@ -143,6 +143,7 @@ export default function StockListScreen() {
           keyExtractor={(category, index) => category.id ?? category.name ?? String(index)}
           renderItem={({ item }) => renderCategoryChip(item)}
           showsHorizontalScrollIndicator={false}
+          style={styles.categoryListContainer}
           contentContainerStyle={styles.categoryList}
           ListHeaderComponent={
             <Chip
@@ -205,6 +206,9 @@ export default function StockListScreen() {
 const styles = StyleSheet.create({
   searchbar: {
     elevation: 0,
+  },
+  categoryListContainer: {
+    flexGrow: 0,
   },
   categoryList: {
     gap: spacing.sm,
