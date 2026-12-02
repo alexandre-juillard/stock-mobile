@@ -44,6 +44,14 @@ export class ApiClientError extends Error {
   }
 }
 
+/** Serveur injoignable (hors ligne, mauvaise adresse d'API...) : la requête peut être rejouée. */
+export class NetworkError extends Error {
+  constructor(baseUrl: string) {
+    super(`Connexion API impossible (${baseUrl})`);
+    this.name = 'NetworkError';
+  }
+}
+
 function normalizeBaseUrl(baseUrl: string | undefined): string {
   if (!baseUrl) {
     throw new Error('EXPO_PUBLIC_API_BASE_URL is missing');
@@ -300,13 +308,12 @@ async function sendRequest(
   try {
     return await fetch(`${baseUrl}${normalizedPath}`, { ...init, headers });
   } catch (error) {
-    if (error instanceof Error && /failed|network|connect/i.test(error.message)) {
-      throw new Error(
-        `Connexion API impossible (${baseUrl}). Sur smartphone, utilise l IP LAN de ta machine dans EXPO_PUBLIC_API_BASE_URL.`
-      );
+    // fetch() ne rejette que si le serveur est injoignable (ou si la requête est annulée).
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw error;
     }
 
-    throw error;
+    throw new NetworkError(baseUrl);
   }
 }
 
