@@ -49,6 +49,7 @@ import {
 import { mapErrorToUi } from '@/utils/error-mapper';
 import { parseDecimalInput } from '@/utils/format';
 import { getFirstRouteParam } from '@/utils/route-params';
+import { toUploadFile } from '@/utils/upload-file';
 import { stockFormSchema, type StockFormValues } from '@/utils/validation';
 
 const DEFAULT_FORM_VALUES: StockFormValues = {
@@ -278,19 +279,10 @@ export default function StockItemFormScreen() {
         return;
       }
 
-      const response = await fetch(photo.uri);
-      if (!response.ok) {
-        throw new Error('Impossible de lire la photo selectionnee');
-      }
-
-      const rawBlob = await response.blob();
-      const blobWithMimeType =
-        rawBlob.type || !photo.mimeType ? rawBlob : rawBlob.slice(0, rawBlob.size, photo.mimeType);
-
       await uploadProductPhotoMutation.mutateAsync({
         id: targetProductId,
         data: {
-          file: blobWithMimeType,
+          file: await toUploadFile(photo, 'photo'),
         },
       });
     },
@@ -523,7 +515,7 @@ export default function StockItemFormScreen() {
 
       await refreshPendingSubmissionsCount();
       await invalidateStockAndProductsQueries(queryClient);
-      router.replace(STOCK_ROUTE);
+      router.dismissTo(STOCK_ROUTE);
       return;
     }
 
@@ -531,7 +523,7 @@ export default function StockItemFormScreen() {
       await executeOnlineSubmission(submission);
       await invalidateStockAndProductsQueries(queryClient);
       await refreshPendingSubmissionsCount();
-      router.replace(STOCK_ROUTE);
+      router.dismissTo(STOCK_ROUTE);
     } catch (error) {
       if (shouldQueueAfterError(error)) {
         await enqueuePendingStockFormSubmission(submission);
@@ -549,7 +541,7 @@ export default function StockItemFormScreen() {
 
         await refreshPendingSubmissionsCount();
         await invalidateStockAndProductsQueries(queryClient);
-        router.replace(STOCK_ROUTE);
+        router.dismissTo(STOCK_ROUTE);
         return;
       }
 
@@ -587,7 +579,7 @@ export default function StockItemFormScreen() {
     return (
       <ScreenShell title="Modifier le produit">
         <StateMessage tone="error" icon="alert-circle-outline" message="Identifiant du produit manquant.">
-          <Button mode="outlined" onPress={() => router.replace(STOCK_ROUTE)}>
+          <Button mode="outlined" onPress={() => router.dismissTo(STOCK_ROUTE)}>
             Retour au stock
           </Button>
         </StateMessage>
@@ -637,7 +629,7 @@ export default function StockItemFormScreen() {
         </StateMessage>
       ) : isEditing && !stockItem ? (
         <StateMessage tone="error" icon="alert-circle-outline" message="Ce produit n'est plus disponible dans ton stock.">
-          <Button mode="outlined" onPress={() => router.replace(STOCK_ROUTE)}>
+          <Button mode="outlined" onPress={() => router.dismissTo(STOCK_ROUTE)}>
             Retour au stock
           </Button>
         </StateMessage>
@@ -646,7 +638,7 @@ export default function StockItemFormScreen() {
           tone="error"
           icon="alert-circle-outline"
           message="Impossible de modifier ce produit: identifiant introuvable.">
-          <Button mode="outlined" onPress={() => router.replace(STOCK_ROUTE)}>
+          <Button mode="outlined" onPress={() => router.dismissTo(STOCK_ROUTE)}>
             Retour au stock
           </Button>
         </StateMessage>
@@ -877,7 +869,7 @@ export default function StockItemFormScreen() {
 
               <Button
                 mode="text"
-                onPress={() => router.replace(STOCK_ROUTE)}
+                onPress={() => router.dismissTo(STOCK_ROUTE)}
                 disabled={isSubmitting}>
                 Annuler
               </Button>

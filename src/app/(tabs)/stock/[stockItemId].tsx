@@ -383,21 +383,21 @@ export default function StockItemDetailScreen() {
         pendingAction,
         'Produit retire hors ligne. Synchronisation des que la connexion revient.'
       );
-      router.replace(STOCK_ROUTE);
+      router.dismissTo(STOCK_ROUTE);
       return;
     }
 
     try {
       await deleteStockItemMutation.mutateAsync({ id: stockItemId });
       await invalidateStockQueries(queryClient);
-      router.replace(STOCK_ROUTE);
+      router.dismissTo(STOCK_ROUTE);
     } catch (error) {
       if (shouldQueueAfterError(error)) {
         await enqueueAction(
           pendingAction,
           'Reseau instable: suppression enregistree hors ligne puis synchronisee plus tard.'
         );
-        router.replace(STOCK_ROUTE);
+        router.dismissTo(STOCK_ROUTE);
         return;
       }
 
@@ -418,7 +418,7 @@ export default function StockItemDetailScreen() {
     return (
       <ScreenShell title="Detail produit">
         <StateMessage tone="error" icon="alert-circle-outline" message="Identifiant du produit manquant.">
-          <Button mode="outlined" onPress={() => router.replace(STOCK_ROUTE)}>
+          <Button mode="outlined" onPress={() => router.dismissTo(STOCK_ROUTE)}>
             Retour au stock
           </Button>
         </StateMessage>
@@ -450,7 +450,7 @@ export default function StockItemDetailScreen() {
         </StateMessage>
       ) : !stockItem ? (
         <StateMessage icon="fridge-off-outline" message="Ce produit n'est plus present dans ton stock.">
-          <Button mode="outlined" onPress={() => router.replace(STOCK_ROUTE)}>
+          <Button mode="outlined" onPress={() => router.dismissTo(STOCK_ROUTE)}>
             Retour au stock
           </Button>
         </StateMessage>

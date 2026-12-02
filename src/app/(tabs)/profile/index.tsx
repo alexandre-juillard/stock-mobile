@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
@@ -44,14 +43,9 @@ import {
   type ProfileTheme,
 } from '@/services/offline/profile-mutations-queue';
 import { mapErrorToUi } from '@/utils/error-mapper';
+import { toUploadFile } from '@/utils/upload-file';
 
-const PROFILE_LOCALE_STORAGE_KEY = 'profile.preferred-locale.v1';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const LOCALE_OPTIONS = [
-  { value: 'fr', label: 'Francais' },
-  { value: 'en', label: 'English' },
-] as const;
 
 const THEME_OPTIONS: { value: ProfileTheme; label: string }[] = [
   { value: 'light', label: 'Clair' },
@@ -100,31 +94,8 @@ function validateProfileForm(values: ProfileFormValues): ProfileFieldErrors {
   return errors;
 }
 
-async function readStoredLocale(): Promise<string | null> {
-  const storedLocale = await AsyncStorage.getItem(PROFILE_LOCALE_STORAGE_KEY);
-  if (!storedLocale) {
-    return null;
-  }
-
-  const normalizedLocale = storedLocale.trim();
-  return normalizedLocale.length > 0 ? normalizedLocale : null;
-}
-
-async function saveStoredLocale(locale: string): Promise<void> {
-  await AsyncStorage.setItem(PROFILE_LOCALE_STORAGE_KEY, locale.trim());
-}
-
-async function clearStoredLocale(): Promise<void> {
-  await AsyncStorage.removeItem(PROFILE_LOCALE_STORAGE_KEY);
-}
-
-async function toAvatarBlob(selection: PendingAvatarSelection): Promise<Blob> {
-  const response = await fetch(selection.uri);
-  if (!response.ok) {
-    throw new Error('Impossible de lire l image selectionnee');
-  }
-
-  return response.blob();
+async function toAvatarFile(selection: PendingAvatarSelection): Promise<Blob> {
+  return toUploadFile(selection, 'avatar');
 }
 
 export default function ProfileScreen() {
@@ -156,14 +127,12 @@ export default function ProfileScreen() {
 
   const [profileDraft, setProfileDraft] = useState<ProfileFormValues | null>(null);
   const [profileErrors, setProfileErrors] = useState<ProfileFieldErrors>({});
-  const [selectedLocale, setSelectedLocale] = useState('fr');
   const [themeDraft, setThemeDraft] = useState<ProfileTheme | null>(null);
   const [avatarPreviewUri, setAvatarPreviewUri] = useState<string | null>(null);
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
 
   const [isPickingAvatar, setIsPickingAvatar] = useState(false);
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
-  const [isSubmittingLocale, setIsSubmittingLocale] = useState(false);
   const [isSubmittingTheme, setIsSubmittingTheme] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isDeletingAvatar, setIsDeletingAvatar] = useState(false);
@@ -186,7 +155,6 @@ export default function ProfileScreen() {
 
   const isBusy =
     isSubmittingProfile ||
-    isSubmittingLocale ||
     isSubmittingTheme ||
     isUploadingAvatar ||
     isDeletingAvatar ||
@@ -195,27 +163,6 @@ export default function ProfileScreen() {
     isLoggingOut;
 
   const hasPendingActions = pendingProfileMutationsCount > 0 || pendingLogoutRevokesCount > 0;
-
-  useEffect(() => {
-    let isCancelled = false;
-
-    async function hydrateLocaleFromStorage() {
-      try {
-        const storedLocale = await readStoredLocale();
-        if (!isCancelled && storedLocale) {
-          setSelectedLocale(storedLocale);
-        }
-      } catch {
-        // Best effort only: the UI still works even if locale storage fails.
-      }
-    }
-
-    void hydrateLocaleFromStorage();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, []);
 
   const enqueueProfileMutation = useCallback(
     async (input: EnqueuePendingProfileMutationInput, message: string) => {
@@ -238,15 +185,16 @@ export default function ProfileScreen() {
         updateProfile: async (payload) => {
           await updateProfile(payload);
         },
+        // Choix de langue masqué dans l'app (textes en français uniquement) ;
+        // conservé pour rejouer d'éventuelles actions déjà en file d'attente.
         updateLocale: async (payload) => {
           await updateLocale(payload);
-          await saveStoredLocale(payload.locale);
         },
         updateSettings: async (payload) => {
           await updateSettings(payload);
         },
         uploadAvatar: async (payload) => {
-          const avatarBlob = await toAvatarBlob(payload);
+          const avatarBlob = await toAvatarFile(payload);
           await uploadAvatar({ file: avatarBlob });
         },
         deleteAvatar: async () => {
@@ -381,45 +329,6 @@ export default function ProfileScreen() {
     }
   }, [enqueueProfileMutation, isOffline, profileForm, queryClient]);
 
-  const handleSaveLocale = useCallback(async () => {
-    const locale = selectedLocale.trim();
-    if (!locale) {
-      setSnackbarMessage('Choisis une langue.');
-      return;
-    }
-
-    const actionInput: EnqueuePendingProfileMutationInput = {
-      type: 'update_locale',
-      payload: {
-        locale,
-      },
-    };
-
-    if (isOffline) {
-      await saveStoredLocale(locale);
-      await enqueueProfileMutation(actionInput, 'Langue enregistree hors ligne.');
-      return;
-    }
-
-    setIsSubmittingLocale(true);
-
-    try {
-      await updateLocale({ locale });
-      await saveStoredLocale(locale);
-      setSnackbarMessage('Langue mise a jour.');
-    } catch (error) {
-      if (shouldQueueAfterError(error)) {
-        await saveStoredLocale(locale);
-        await enqueueProfileMutation(actionInput, 'Reseau instable: langue placee en file hors ligne.');
-        return;
-      }
-
-      setSnackbarMessage(mapErrorToUi(error).message);
-    } finally {
-      setIsSubmittingLocale(false);
-    }
-  }, [enqueueProfileMutation, isOffline, selectedLocale]);
-
   const handleSaveTheme = useCallback(async () => {
     const actionInput: EnqueuePendingProfileMutationInput = {
       type: 'update_settings',
@@ -495,7 +404,7 @@ export default function ProfileScreen() {
       setIsUploadingAvatar(true);
 
       try {
-        const avatarBlob = await toAvatarBlob(avatarSelection);
+        const avatarBlob = await toAvatarFile(avatarSelection);
         await uploadAvatar({ file: avatarBlob });
         setAvatarPreviewUri(null);
         await invalidateProfileQueries(queryClient);
@@ -570,7 +479,7 @@ export default function ProfileScreen() {
         }
       }
 
-      await Promise.all([clearPendingProfileMutations(), clearStoredLocale(), clearSession()]);
+      await Promise.all([clearPendingProfileMutations(), clearSession()]);
       queryClient.clear();
       router.replace(LOGIN_ROUTE);
     } finally {
@@ -594,7 +503,7 @@ export default function ProfileScreen() {
   const disableProfileActions = isBusy || (profileQuery.isLoading && !profile);
 
   return (
-    <ScreenShell title="Profil" subtitle="Gere ton compte, ta langue, ton theme et ton avatar.">
+    <ScreenShell title="Profil" subtitle="Gere ton compte, ton theme et ton avatar.">
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -725,36 +634,6 @@ export default function ProfileScreen() {
               loading={isSubmittingProfile}
               disabled={disableProfileActions}>
               Enregistrer le profil
-            </Button>
-          </Card.Content>
-        </Card>
-
-        <Card mode="outlined">
-          <Card.Content style={styles.sectionContent}>
-            <Text variant="titleMedium">Langue preferee</Text>
-            <View style={styles.optionsWrap}>
-              {LOCALE_OPTIONS.map((option) => {
-                const isSelected = selectedLocale === option.value;
-
-                return (
-                  <Chip
-                    key={option.value}
-                    selected={isSelected}
-                    mode={isSelected ? 'flat' : 'outlined'}
-                    onPress={() => setSelectedLocale(option.value)}
-                    disabled={isBusy}>
-                    {option.label}
-                  </Chip>
-                );
-              })}
-            </View>
-
-            <Button
-              mode="contained-tonal"
-              onPress={() => void handleSaveLocale()}
-              loading={isSubmittingLocale}
-              disabled={isBusy}>
-              Enregistrer la langue
             </Button>
           </Card.Content>
         </Card>

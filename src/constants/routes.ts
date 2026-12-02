@@ -8,7 +8,7 @@ export const OAUTH_LINK_ROUTE = '/(auth)/oauth2-link-confirmation' as Href;
 
 export const STOCK_ROUTE = '/(tabs)/stock' as Href;
 export const STOCK_FORM_ROUTE = '/(tabs)/stock/form' as Href;
-export const CATEGORIES_ROUTE = '/(tabs)/categories' as Href;
+export const CATEGORIES_ROUTE = '/(tabs)/stock/categories' as Href;
 export const RECIPES_ROUTE = '/(tabs)/recipes' as Href;
 export const RECIPE_FORM_ROUTE = '/(tabs)/recipes/form' as Href;
 export const NOTIFICATIONS_ROUTE = '/(tabs)/profile/notifications' as Href;

@@ -644,7 +644,7 @@ export default function RecipeFormScreen() {
       await enqueuePendingRecipeFormSubmission(submissionInput);
       await refreshPendingSubmissionsCount();
       setSnackbarMessage('Recette enregistree hors ligne. Synchronisation plus tard.');
-      router.replace(RECIPES_ROUTE);
+      router.dismissTo(RECIPES_ROUTE);
       return;
     }
 
@@ -654,13 +654,13 @@ export default function RecipeFormScreen() {
       await executeRecipeFormSubmissionOnline(submissionInput);
       await invalidateRecipeFormQueries(queryClient);
       await refreshPendingSubmissionsCount();
-      router.replace(RECIPES_ROUTE);
+      router.dismissTo(RECIPES_ROUTE);
     } catch (error) {
       if (shouldQueueAfterError(error)) {
         await enqueuePendingRecipeFormSubmission(submissionInput);
         await refreshPendingSubmissionsCount();
         setSnackbarMessage('Reseau instable: soumission placee en file hors ligne.');
-        router.replace(RECIPES_ROUTE);
+        router.dismissTo(RECIPES_ROUTE);
         return;
       }
 
@@ -720,7 +720,7 @@ export default function RecipeFormScreen() {
         </StateMessage>
       ) : isEditing && !recipeQuery.data?.data ? (
         <StateMessage tone="error" icon="alert-circle-outline" message="Recette introuvable.">
-          <Button mode="outlined" onPress={() => router.replace(RECIPES_ROUTE)}>
+          <Button mode="outlined" onPress={() => router.dismissTo(RECIPES_ROUTE)}>
             Retour aux recettes
           </Button>
         </StateMessage>
@@ -809,7 +809,7 @@ export default function RecipeFormScreen() {
                 {isEditing ? 'Enregistrer les modifications' : 'Creer la recette'}
               </Button>
 
-              <Button mode="text" onPress={() => router.replace(RECIPES_ROUTE)} disabled={isSubmitting}>
+              <Button mode="text" onPress={() => router.dismissTo(RECIPES_ROUTE)} disabled={isSubmitting}>
                 Annuler
               </Button>
             </Card.Content>

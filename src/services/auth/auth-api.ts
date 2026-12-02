@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import {
+  confirmEmail,
   forgotPassword,
   login,
   register,
@@ -22,7 +23,10 @@ import type {
 } from '@/services/api/generated/model';
 import { apiFetch, getApiBaseUrl } from '@/services/api/http-client';
 
-const OAUTH_REDIRECT_URI = process.env.EXPO_PUBLIC_OAUTH_REDIRECT_URI ?? 'stockshop://oauth2/callback';
+// Deep link de retour après Google. Par défaut, Linking.createURL donne
+// `stockshop://oauth2/callback` dans un build de l'app et `exp://<ip>:8081/--/oauth2/callback`
+// dans Expo Go. Doit être identique à OAUTH2_MOBILE_REDIRECT_URI côté stock-api.
+const OAUTH_REDIRECT_URI = process.env.EXPO_PUBLIC_OAUTH_REDIRECT_URI || Linking.createURL('oauth2/callback');
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -132,6 +136,11 @@ export async function resendConfirmationEmail(request: ResendConfirmationRequest
 
 export async function forgotPasswordWithEmail(request: ForgotPasswordRequest): Promise<void> {
   await forgotPassword(request);
+}
+
+/** Active le compte avec le jeton reçu dans l'email de confirmation (usage unique). */
+export async function confirmAccountWithToken(token: string): Promise<void> {
+  await confirmEmail({ token });
 }
 
 export async function resetPasswordWithToken(request: ResetPasswordRequest): Promise<void> {

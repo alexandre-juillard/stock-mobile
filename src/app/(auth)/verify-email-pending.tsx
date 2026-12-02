@@ -1,12 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Button, HelperText, Snackbar, Text, TextInput } from 'react-native-paper';
+import { StyleSheet } from 'react-native';
+import { Button, HelperText, Snackbar, Text } from 'react-native-paper';
 
+import { FormTextField } from '@/components/ui/form-text-field';
 import { MutedText } from '@/components/ui/muted-text';
 import { ScreenShell } from '@/components/ui/screen-shell';
+import { REGISTER_ROUTE } from '@/constants/routes';
 import { useIsOffline } from '@/hooks/use-is-offline';
 import { resendConfirmationEmail } from '@/services/auth/auth-api';
 import {
@@ -23,6 +26,7 @@ import {
 const COOLDOWN_SECONDS = 30;
 
 export default function VerifyEmailPendingScreen() {
+  const router = useRouter();
   const params = useLocalSearchParams<{
     pending?: string | string[];
     email?: string | string[];
@@ -123,13 +127,36 @@ export default function VerifyEmailPendingScreen() {
   });
 
   return (
-    <ScreenShell title="Verification email" subtitle="Ton compte est presque pret.">
+    <ScreenShell
+      title="Verification email"
+      subtitle="Ton compte est presque pret."
+      scrollable
+      overlay={
+        <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4000}>
+          {snackbarMessage}
+        </Snackbar>
+      }>
+      {isPendingSync ? (
+        <Text>
+          Inscription en attente de synchronisation. Des que la connexion revient, le compte sera cree et un
+          email de confirmation sera envoye{initialEmail ? ` a ${initialEmail}` : ''}.
+        </Text>
+      ) : initialEmail ? (
+        <Text>
+          Un email de confirmation a ete envoye a <Text style={styles.email}>{initialEmail}</Text>. Clique sur le
+          lien qu&apos;il contient pour activer ton compte.
+        </Text>
+      ) : (
+        <Text>Saisis ton adresse email pour recevoir un nouveau lien d&apos;activation de ton compte.</Text>
+      )}
+
+      <MutedText>Tu n&apos;as rien recu ? Verifie tes courriers indesirables ou renvoie l&apos;email.</MutedText>
+
       <Controller
         control={control}
         name="email"
         render={({ field: { value, onBlur, onChange } }) => (
-          <TextInput
-            mode="outlined"
+          <FormTextField
             label="Email"
             keyboardType="email-address"
             autoCapitalize="none"
@@ -145,15 +172,6 @@ export default function VerifyEmailPendingScreen() {
         {formState.errors.email?.message}
       </HelperText>
 
-      {isPendingSync ? (
-        <Text>
-          Inscription en attente de synchronisation. Des que la connexion revient, le compte sera cree
-          automatiquement.
-        </Text>
-      ) : (
-        <Text>Verifie ta boite mail puis confirme ton compte.</Text>
-      )}
-
       {isOffline ? <MutedText>Tu es hors ligne. Le renvoi sera synchronise automatiquement.</MutedText> : null}
 
       <Button
@@ -164,9 +182,15 @@ export default function VerifyEmailPendingScreen() {
         {resendLabel}
       </Button>
 
-      <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4000}>
-        {snackbarMessage}
-      </Snackbar>
+      <Button mode="outlined" icon="arrow-left" onPress={() => router.replace(REGISTER_ROUTE)}>
+        Retour inscription
+      </Button>
     </ScreenShell>
   );
 }
+
+const styles = StyleSheet.create({
+  email: {
+    fontWeight: '700',
+  },
+});

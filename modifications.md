@@ -4,14 +4,55 @@ Prenom : Alexandre
 Nom : Juillard
 Email : xelaj@test.com
 Mot de passe : Azerty123!
+Les mails reçus pendant les tests sont orientés vers MailTrap pour le développement.
 
-- Sur l'écran de connexion et inscription : 
-  - Les titres H1 et le texte en dessous sont à peine visible à cause de la couleur sur le fond. Il faudrait changer la couleur du texte.
-  - quand le focus est sur le champ de saisie, le placeholder remonte pour se mettre au dessus du champ mais se place sur le border du champ. Il faudrait qu'il se place au dessus du champ, de façon à le rendre lisible et propre. De plus, cela coupe la border.
-  - les champs de mot de passe n'ont pas de bouton pour afficher le mot de passe. Il faudrait ajouter un bouton pour pouvoir afficher le mot de passe.
-  - Le champ "se souvenir de moi" est à peine visible aussi, il faudrait changer la couleur du texte.
-  - il faudrait centrer "Creer un compte" et "Mot de passe oublié" sur l'écran de connexion.
-  - ajouter un icone sur le bouton "Continuer avec Google" pour le rendre plus visible.
-  - j'ai une erreur lors de la création de compte : "fetch failed: java.netConnectException: Failed to connect to localhost/127.0.0.1:8080" à résoudre (même message à la connexion).
-- Sur tous les écrans : 
-  - lorsque le message "Authentification requise ou token invalide/expiré" apparait, il faudrait que l'utilisateur soit redirigé vers l'écran de connexion.
+# Connexion / inscription
+
+- inscription : OK
+- connexion : OK
+- se souvenir de moi : à vérifier
+- mot de passe oublié : à vérifier
+- connexion sur compte non vérifié : OK
+- connexion avec Google : KO
+
+Améliorations sur connexion et inscription : 
+- avoir des champs comme ceux dans le profil, c'est à dire le placeholder devient le label avec une animation lorsque le focus est dans le champ (reprendre la même animation que les champs dans le profil)
+
+- rajouter un champ de validation mot de passe supplémentaire sur l'écran Inscription, avec le règle suivante : tant que le deuxième champ mot de passe ne contient pas la même valeur que le premier, un message d'erreur doit apparaitre (contrôle à chaque caractère). Ce nouveau champ contient un oeil pour afficher le mot de passe comme le premier.
+
+- sur l'écran Vérification email, rajouter un texte à la suite de "Ton compte est presque pret.", indiquant qu'un mail a été envoyé à l'adresse suivante et qu'il faut cliquer sur le lien pour activer le compte. Rajouter un bouton "Retour inscription".
+
+- en cliquant sur le lien dans le mail de vérification du compte, cela renvoie actuellement vers l'url http://localhost:3000/confirm-account?token=xxx (xxx pour token complet). Choisir si cela doit amener vers une page indiquant que le compte est activé avec bouton pour se connecter sur l'application, ou si cela connecte directement l'utilisateur (à arbitrer). Vérifier en BDD si le compte devient bien actif.
+
+- pour mot de passe oublié, lorsque je clique sur le lien de reset du mot de passe, cela renvoie vers l'url http://localhost:3000/reset-password?token=xxx (xxx pour token complet). Créer un écran pour cette adresse dans lequel l'utilisateur peut modifier son mot de passe, avec deux champs comme à l'inscription. Un message de succès doit apparaitre après validation du formulaire, puis inviter l'utilisateur à se connecter sur la page de connexion. Vérifier sur le mot de passe est bien modifié en BDD.
+
+- message d'erreur sur la connexion Google : "Accès bloqué : erreur d'autorisation. devide_id and device_name are required for private IP:http://192.168.1.115:8080/api/auth/oauth2/callback. Si vous avez développé Stock&Shop, consultez les détails de l'erreur. Erreur 400 : invalid_request. Détails de la requête : flowName=GeneralOAuthFlow"
+
+# Mon stock
+
+- lors de la création d'un produit, il faut obligatoirement avoir une catégorie de créer, sinon cela bloque la création. De même pour l'unité de base. Il faut revoir ce modèle. 
+
+- il faudrait enlever les codes hexadecimaux des couleurs dans la création d'une catégorie
+- les catégories créées affichées occupe trop d'espace et leur couleur ne s'affiche pas
+
+- Bouton Gerer les categories ne fonctionne pas
+
+# Recettes
+
+- bouton Creer une recette ne fonctionne pas et renvoie vers Stock
+
+# Courses
+
+- bouton Verifier seuils affiche le message "Reseau instable : verification en file hors ligne"
+
+# Profil
+
+- Informations et Enregistrer le profil : OK en restant sur l'écran avec message de succès, mais les informations disparaissent si je change d'écran et revient sur le profil.
+
+- Langue preferee : la sélection fonctionne mais le changement de langue ne se fait pas sur l'application.
+
+- Theme : la sélection fonctionne mais le changement de thème n'est pas appliqué sur l'application.
+
+- Avatar : lorsque je choisis une image pour mettre un avatar, celle ci s'affiche à côté du nom et email dans l'écran Profil, mais cela apparait aussi en file d'attente de synchronisation. Si je clique sur le bouton Synchroniser, le message "0 action(s) profil synchronisee(s), 1 encore en attente" s'affiche.
+
+-bouton Parametres de notifications renvoie vers Stock.

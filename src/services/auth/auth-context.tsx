@@ -10,7 +10,7 @@ import {
 
 import { queryClient } from '@/services/api/query-client';
 
-import { onUnauthorized } from './auth-events';
+import { onSessionRefreshed, onUnauthorized } from './auth-events';
 import { clearTokens, getAccessToken, getRefreshToken, setTokens, type AuthTokens } from './token-storage';
 
 interface AuthContextValue {
@@ -66,11 +66,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // session locale : isAuthenticated passe à false et les layouts (tabs)
   // redirigent alors automatiquement vers l'écran de connexion.
   useEffect(() => {
-    const unsubscribe = onUnauthorized(() => {
+    const unsubscribeUnauthorized = onUnauthorized(() => {
       clearSession();
     });
+    // Le client HTTP a renouvelé (et fait tourner) les jetons : on garde l'état à jour.
+    const unsubscribeRefreshed = onSessionRefreshed((tokens) => {
+      setAccessToken(tokens.accessToken);
+      setRefreshToken(tokens.refreshToken);
+    });
 
-    return unsubscribe;
+    return () => {
+      unsubscribeUnauthorized();
+      unsubscribeRefreshed();
+    };
   }, [clearSession]);
 
   const value = useMemo<AuthContextValue>(

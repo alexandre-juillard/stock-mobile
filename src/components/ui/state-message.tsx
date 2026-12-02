@@ -10,18 +10,18 @@ import { makeStyles } from '@/hooks/use-app-theme';
 interface StateMessageProps {
   message: string;
   icon?: IconName;
-  tone?: 'neutral' | 'error';
+  tone?: 'neutral' | 'error' | 'success';
   /** Actions affichées sous le message (ex. bouton « Réessayer »). */
   children?: ReactNode;
 }
 
-/** État plein écran centré : chargement, erreur ou liste vide. */
+/** État plein écran centré : chargement, erreur, succès ou liste vide. */
 export function StateMessage({ message, icon, tone = 'neutral', children }: StateMessageProps) {
   const styles = useStyles();
-  const toneStyle = tone === 'error' ? styles.error : styles.neutral;
+  const toneStyle = styles[tone];
 
   return (
-    <View style={styles.container} accessibilityLiveRegion={tone === 'error' ? 'polite' : 'none'}>
+    <View style={styles.container} accessibilityLiveRegion={tone === 'neutral' ? 'none' : 'polite'}>
       {icon ? <MaterialCommunityIcons name={icon} size={32} style={toneStyle} /> : null}
       <Text style={[styles.message, toneStyle]}>{message}</Text>
       {children}
@@ -29,7 +29,7 @@ export function StateMessage({ message, icon, tone = 'neutral', children }: Stat
   );
 }
 
-const useStyles = makeStyles(({ colors }) => ({
+const useStyles = makeStyles(({ colors, status }) => ({
   container: {
     flex: 1,
     alignItems: 'center',
@@ -44,5 +44,8 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   error: {
     color: colors.error,
+  },
+  success: {
+    color: status.success.content,
   },
 }));
