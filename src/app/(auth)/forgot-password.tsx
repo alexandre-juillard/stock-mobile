@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Button, HelperText, Snackbar } from 'react-native-paper';
 
@@ -24,6 +25,7 @@ import { forgotPasswordSchema, type ForgotPasswordFormValues } from '@/utils/val
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const params = useLocalSearchParams<{ email?: string | string[] }>();
   const isOffline = useIsOffline();
 
@@ -81,7 +83,7 @@ export default function ForgotPasswordScreen() {
   const onSubmit = handleSubmit(async (values) => {
     if (isOffline) {
       await enqueuePendingForgotPassword(values);
-      setSnackbarMessage('Demande en attente de connexion');
+      setSnackbarMessage(t('auth.forgot.queued'));
       return;
     }
 
@@ -100,8 +102,8 @@ export default function ForgotPasswordScreen() {
 
   return (
     <ScreenShell
-      title="Mot de passe oublie"
-      subtitle="On t envoie un lien pour choisir un nouveau mot de passe."
+      title={t('auth.forgot.title')}
+      subtitle={t('auth.forgot.subtitle')}
       scrollable
       overlay={
         <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4000}>
@@ -113,7 +115,7 @@ export default function ForgotPasswordScreen() {
         name="email"
         render={({ field: { value, onBlur, onChange } }) => (
           <FormTextField
-            label="Email"
+            label={t('auth.email')}
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
@@ -125,21 +127,19 @@ export default function ForgotPasswordScreen() {
         )}
       />
       <HelperText type="error" visible={Boolean(formState.errors.email)}>
-        {formState.errors.email?.message}
+        {formState.errors.email?.message ? t(formState.errors.email.message) : null}
       </HelperText>
 
       {isOffline ? (
-        <MutedText>
-          Tu es hors ligne. La demande sera envoyee automatiquement quand la connexion revient.
-        </MutedText>
+        <MutedText>{t('auth.forgot.offlineHint')}</MutedText>
       ) : null}
 
       <Button mode="contained" onPress={() => void onSubmit()} loading={forgotPasswordMutation.isPending}>
-        Envoyer le lien
+        {t('auth.forgot.submit')}
       </Button>
 
       <View style={styles.links}>
-        <TextLink href={LOGIN_ROUTE}>Retour a la connexion</TextLink>
+        <TextLink href={LOGIN_ROUTE}>{t('auth.backToLogin')}</TextLink>
       </View>
 
     </ScreenShell>

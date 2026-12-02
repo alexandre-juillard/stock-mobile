@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Button, Checkbox, HelperText, Snackbar } from 'react-native-paper';
 
@@ -29,6 +30,7 @@ import { loginSchema, type LoginFormValues } from '@/utils/validation';
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const params = useLocalSearchParams<{ notice?: string | string[] }>();
   const { setSession } = useAuth();
   const isOffline = useIsOffline();
@@ -39,7 +41,7 @@ export default function LoginScreen() {
   const routeNoticeKey = getFirstRouteParam(params.notice);
   const routeNotice =
     routeNoticeKey === 'reset-link-sent'
-      ? 'Lien de reinitialisation envoye. Verifie ta boite mail.'
+      ? t('auth.login.resetLinkSent')
       : null;
 
   const displayedSnackbarMessage =
@@ -81,11 +83,11 @@ export default function LoginScreen() {
       }
 
       if (result.status === 'synced' && result.syncedCount > 0) {
-        setSnackbarMessage('Deconnexion precedente synchronisee.');
+        setSnackbarMessage(t('auth.login.logoutSynced'));
       }
 
       if (result.status === 'failed' && result.failedCount > 0) {
-        setSnackbarMessage('Certains jetons de deconnexion n ont pas pu etre revoques.');
+        setSnackbarMessage(t('auth.login.logoutRevokeFailed'));
       }
     }
 
@@ -94,11 +96,11 @@ export default function LoginScreen() {
     return () => {
       isCancelled = true;
     };
-  }, [isOffline, isSubmitting]);
+  }, [isOffline, isSubmitting, t]);
 
   const handleLogin = handleSubmit(async (values) => {
     if (isOffline) {
-      setSnackbarMessage('Connexion indisponible hors ligne');
+      setSnackbarMessage(t('auth.login.offline'));
       return;
     }
 
@@ -106,7 +108,7 @@ export default function LoginScreen() {
       const loginResponse = await loginMutation.mutateAsync(values);
 
       if (!loginResponse.accessToken || !loginResponse.refreshToken) {
-        throw new Error('Jetons de connexion manquants');
+        throw new Error(t('auth.login.missingTokens'));
       }
 
       await setSession({
@@ -121,7 +123,7 @@ export default function LoginScreen() {
 
   const handleGoogleLogin = async () => {
     if (isOffline) {
-      setSnackbarMessage('Connexion Google indisponible hors ligne');
+      setSnackbarMessage(t('auth.login.googleOffline'));
       return;
     }
 
@@ -137,7 +139,7 @@ export default function LoginScreen() {
       }
 
       if (!exchangeResult.tokens?.accessToken || !exchangeResult.tokens.refreshToken) {
-        throw new Error('Jetons de connexion Google manquants');
+        throw new Error(t('auth.login.missingTokens'));
       }
 
       await setSession({
@@ -153,8 +155,8 @@ export default function LoginScreen() {
 
   return (
     <ScreenShell
-      title="Connexion"
-      subtitle="Connecte-toi avec ton email/mot de passe ou Google."
+      title={t('auth.login.title')}
+      subtitle={t('auth.login.subtitle')}
       scrollable
       overlay={
         <Snackbar
@@ -178,7 +180,7 @@ export default function LoginScreen() {
         name="email"
         render={({ field: { value, onBlur, onChange } }) => (
           <FormTextField
-            label="Email"
+            label={t('auth.email')}
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
@@ -190,7 +192,7 @@ export default function LoginScreen() {
         )}
       />
       <HelperText type="error" visible={Boolean(formState.errors.email)}>
-        {formState.errors.email?.message}
+        {formState.errors.email?.message ? t(formState.errors.email.message) : null}
       </HelperText>
 
       <Controller
@@ -198,7 +200,7 @@ export default function LoginScreen() {
         name="password"
         render={({ field: { value, onBlur, onChange } }) => (
           <PasswordTextField
-            label="Mot de passe"
+            label={t('auth.password')}
             autoCapitalize="none"
             value={value}
             onBlur={onBlur}
@@ -208,7 +210,7 @@ export default function LoginScreen() {
         )}
       />
       <HelperText type="error" visible={Boolean(formState.errors.password)}>
-        {formState.errors.password?.message}
+        {formState.errors.password?.message ? t(formState.errors.password.message) : null}
       </HelperText>
 
       <Controller
@@ -216,7 +218,7 @@ export default function LoginScreen() {
         name="rememberMe"
         render={({ field: { value, onChange } }) => (
           <Checkbox.Item
-            label="Se souvenir de moi"
+            label={t('auth.login.rememberMe')}
             status={value ? 'checked' : 'unchecked'}
             onPress={() => onChange(!value)}
             position="leading"
@@ -228,7 +230,7 @@ export default function LoginScreen() {
       />
 
       <Button mode="contained" onPress={() => void handleLogin()} loading={loginMutation.isPending} disabled={isSubmitting}>
-        Se connecter
+        {t('auth.login.submit')}
       </Button>
 
       <Button
@@ -237,14 +239,14 @@ export default function LoginScreen() {
         onPress={handleGoogleLogin}
         loading={googleMutation.isPending}
         disabled={isSubmitting}>
-        Continuer avec Google
+        {t('auth.login.google')}
       </Button>
 
-      {isOffline ? <MutedText>Tu es hors ligne: la connexion necessite Internet.</MutedText> : null}
+      {isOffline ? <MutedText>{t('auth.login.offlineHint')}</MutedText> : null}
 
       <View style={styles.links}>
-        <TextLink href={REGISTER_ROUTE}>Creer un compte</TextLink>
-        <TextLink href={FORGOT_PASSWORD_ROUTE}>Mot de passe oublie</TextLink>
+        <TextLink href={REGISTER_ROUTE}>{t('auth.login.createAccount')}</TextLink>
+        <TextLink href={FORGOT_PASSWORD_ROUTE}>{t('auth.login.forgotPassword')}</TextLink>
       </View>
 
     </ScreenShell>

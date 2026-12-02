@@ -1,5 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 import { FullScreenLoader } from '@/components/ui/full-screen-loader';
 import { LOGIN_ROUTE } from '@/constants/routes';
@@ -9,6 +10,7 @@ import { useAuth } from '@/services/auth/auth-context';
 export default function TabsLayout() {
   const { isAuthenticated, isBootstrapping } = useAuth();
   const { colors } = useAppTheme();
+  const { t } = useTranslation();
 
   if (isBootstrapping) {
     return <FullScreenLoader />;
@@ -29,7 +31,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="stock"
         options={{
-          title: 'Stock',
+          title: t('tabs.stock'),
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="fridge-outline" style={{ color }} size={size} />
           ),
@@ -39,7 +41,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="recipes"
         options={{
-          title: 'Recettes',
+          title: t('tabs.recipes'),
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="chef-hat" style={{ color }} size={size} />
           ),
@@ -48,7 +50,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="shopping-list"
         options={{
-          title: 'Courses',
+          title: t('tabs.shopping'),
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="cart-outline" style={{ color }} size={size} />
           ),
@@ -57,7 +59,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profil',
+          title: t('tabs.profile'),
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="account-circle-outline" style={{ color }} size={size} />
           ),

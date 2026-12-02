@@ -9,7 +9,7 @@ interface FlushResult {
 
 const queue = createSingleRequestQueue<ResendConfirmationRequest>(
   'offline.auth.resend-confirmation.v1',
-  'Renvoi de confirmation en attente de synchronisation'
+  'offline.resendPending'
 );
 
 export async function enqueuePendingResendConfirmation(

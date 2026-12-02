@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Button, HelperText, Snackbar } from 'react-native-paper';
 
@@ -21,6 +22,7 @@ import { registerSchema, type RegisterFormValues } from '@/utils/validation';
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const isOffline = useIsOffline();
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
 
@@ -56,7 +58,7 @@ export default function RegisterScreen() {
       }
 
       if (result.status === 'synced' && result.email) {
-        setSnackbarMessage('Inscription synchronisee');
+        setSnackbarMessage(t('auth.register.synced'));
         router.replace({
           pathname: VERIFY_EMAIL_ROUTE,
           params: {
@@ -75,12 +77,12 @@ export default function RegisterScreen() {
     return () => {
       isCancelled = true;
     };
-  }, [isOffline, registerMutation.isPending, router]);
+  }, [isOffline, registerMutation.isPending, router, t]);
 
   const handleRegister = handleSubmit(async ({ confirmPassword: _confirmPassword, ...request }) => {
     if (isOffline) {
       await enqueuePendingRegister(request);
-      setSnackbarMessage('Inscription en attente de connexion');
+      setSnackbarMessage(t('auth.register.queued'));
       router.replace({
         pathname: VERIFY_EMAIL_ROUTE,
         params: {
@@ -106,8 +108,8 @@ export default function RegisterScreen() {
 
   return (
     <ScreenShell
-      title="Inscription"
-      subtitle="Cree ton compte PantryFlow."
+      title={t('auth.register.title')}
+      subtitle={t('auth.register.subtitle')}
       scrollable
       overlay={
         <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4000}>
@@ -119,7 +121,7 @@ export default function RegisterScreen() {
         name="firstName"
         render={({ field: { onChange, onBlur, value } }) => (
           <FormTextField
-            label="Prenom"
+            label={t('auth.firstName')}
             value={value}
             onBlur={onBlur}
             onChangeText={onChange}
@@ -128,7 +130,7 @@ export default function RegisterScreen() {
         )}
       />
       <HelperText type="error" visible={Boolean(formState.errors.firstName)}>
-        {formState.errors.firstName?.message}
+        {formState.errors.firstName?.message ? t(formState.errors.firstName.message) : null}
       </HelperText>
 
       <Controller
@@ -136,7 +138,7 @@ export default function RegisterScreen() {
         name="lastName"
         render={({ field: { onChange, onBlur, value } }) => (
           <FormTextField
-            label="Nom"
+            label={t('auth.lastName')}
             value={value}
             onBlur={onBlur}
             onChangeText={onChange}
@@ -145,7 +147,7 @@ export default function RegisterScreen() {
         )}
       />
       <HelperText type="error" visible={Boolean(formState.errors.lastName)}>
-        {formState.errors.lastName?.message}
+        {formState.errors.lastName?.message ? t(formState.errors.lastName.message) : null}
       </HelperText>
 
       <Controller
@@ -153,7 +155,7 @@ export default function RegisterScreen() {
         name="email"
         render={({ field: { onChange, onBlur, value } }) => (
           <FormTextField
-            label="Email"
+            label={t('auth.email')}
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
@@ -165,23 +167,21 @@ export default function RegisterScreen() {
         )}
       />
       <HelperText type="error" visible={Boolean(formState.errors.email)}>
-        {formState.errors.email?.message}
+        {formState.errors.email?.message ? t(formState.errors.email.message) : null}
       </HelperText>
 
       <PasswordConfirmationFields control={control} passwordName="password" confirmationName="confirmPassword" />
 
       <Button mode="contained" onPress={() => void handleRegister()} loading={registerMutation.isPending}>
-        Creer le compte
+        {t('auth.register.submit')}
       </Button>
 
       {isOffline ? (
-        <MutedText>
-          Tu es hors ligne. Si tu valides, ton inscription sera synchronisee automatiquement.
-        </MutedText>
+        <MutedText>{t('auth.register.offlineHint')}</MutedText>
       ) : null}
 
       <View style={styles.links}>
-        <TextLink href={LOGIN_ROUTE}>J&apos;ai deja un compte</TextLink>
+        <TextLink href={LOGIN_ROUTE}>{t('auth.register.haveAccount')}</TextLink>
       </View>
 
     </ScreenShell>

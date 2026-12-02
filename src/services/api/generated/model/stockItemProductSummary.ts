@@ -13,4 +13,5 @@ export interface StockItemProductSummary {
   name?: string;
   category?: CategoryResponse;
   baseUnit?: QuantityUnitResponse;
+  photoUrl?: string;
 }

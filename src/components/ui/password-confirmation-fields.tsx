@@ -1,5 +1,6 @@
 import type { Control, FieldValues, Path } from 'react-hook-form';
 import { useController } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { HelperText } from 'react-native-paper';
 
 import { PasswordTextField } from '@/components/ui/password-text-field';
@@ -21,9 +22,10 @@ export function PasswordConfirmationFields<T extends FieldValues>({
   control,
   passwordName,
   confirmationName,
-  passwordLabel = 'Mot de passe',
-  confirmationLabel = 'Confirmer le mot de passe',
+  passwordLabel,
+  confirmationLabel,
 }: PasswordConfirmationFieldsProps<T>) {
+  const { t } = useTranslation();
   const password = useController({ control, name: passwordName });
   const confirmation = useController({ control, name: confirmationName });
 
@@ -36,7 +38,7 @@ export function PasswordConfirmationFields<T extends FieldValues>({
   return (
     <>
       <PasswordTextField
-        label={passwordLabel}
+        label={passwordLabel ?? t('auth.password')}
         autoComplete="new-password"
         value={String(password.field.value ?? '')}
         onBlur={password.field.onBlur}
@@ -44,11 +46,11 @@ export function PasswordConfirmationFields<T extends FieldValues>({
         error={Boolean(passwordError)}
       />
       <HelperText type="error" visible={Boolean(passwordError)}>
-        {passwordError}
+        {passwordError ? t(passwordError) : null}
       </HelperText>
 
       <PasswordTextField
-        label={confirmationLabel}
+        label={confirmationLabel ?? t('auth.passwordConfirmation')}
         autoComplete="new-password"
         value={confirmationValue}
         onBlur={confirmation.field.onBlur}
@@ -56,7 +58,7 @@ export function PasswordConfirmationFields<T extends FieldValues>({
         error={Boolean(confirmationError)}
       />
       <HelperText type="error" visible={Boolean(confirmationError)}>
-        {confirmationError}
+        {confirmationError ? t(confirmationError) : null}
       </HelperText>
     </>
   );

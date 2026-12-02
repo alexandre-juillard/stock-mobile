@@ -17,6 +17,7 @@ import type {
   ResendConfirmationRequest,
   UserResponse,
 } from '@/services/api/generated/model';
+import i18n from '@/i18n';
 import { apiFetch, getApiBaseUrl } from '@/services/api/http-client';
 
 // Deep link de retour après Google. Par défaut, Linking.createURL donne
@@ -85,7 +86,7 @@ async function exchangeOAuthCode(code: string): Promise<OAuthExchangeResult> {
     return { tokens: payload };
   }
 
-  throw new Error('Reponse OAuth2 inattendue');
+  throw new Error(i18n.t('auth.login.googleFailed'));
 }
 
 function extractOAuthCodeFromCallback(url: string): string {
@@ -93,12 +94,12 @@ function extractOAuthCodeFromCallback(url: string): string {
 
   const error = queryParams?.error;
   if (typeof error === 'string' && error.length > 0) {
-    throw new Error('Connexion Google echouee');
+    throw new Error(i18n.t('auth.login.googleFailed'));
   }
 
   const code = queryParams?.code;
   if (typeof code !== 'string' || code.length === 0) {
-    throw new Error('Code OAuth2 manquant dans la redirection');
+    throw new Error(i18n.t('auth.login.googleMissingCode'));
   }
 
   return code;
@@ -109,7 +110,7 @@ export async function loginWithPassword(request: LoginRequest): Promise<LoginRes
   const payload = unwrapData(response);
 
   if (!isLoginResponse(payload)) {
-    throw new Error('Reponse de connexion invalide');
+    throw new Error(i18n.t('errors.unexpected'));
   }
 
   return payload;
@@ -120,7 +121,7 @@ export async function registerWithEmail(request: RegisterRequest): Promise<UserR
   const payload = unwrapData(response);
 
   if (!isUserResponse(payload)) {
-    throw new Error('Reponse d inscription invalide');
+    throw new Error(i18n.t('errors.unexpected'));
   }
 
   return payload;
@@ -141,7 +142,7 @@ export async function resolveOAuth2LinkDecisionWithTokens(
   const payload = unwrapData(response);
 
   if (!isLoginResponse(payload)) {
-    throw new Error('Reponse de liaison OAuth2 invalide');
+    throw new Error(i18n.t('auth.login.googleFailed'));
   }
 
   return payload;
@@ -153,11 +154,11 @@ export async function loginWithGoogle(): Promise<OAuthExchangeResult> {
   const authResult = await WebBrowser.openAuthSessionAsync(authUrl, OAUTH_REDIRECT_URI);
 
   if (authResult.type === 'cancel' || authResult.type === 'dismiss') {
-    throw new Error('Connexion Google annulee');
+    throw new Error(i18n.t('auth.login.googleCancelled'));
   }
 
   if (authResult.type !== 'success') {
-    throw new Error('Connexion Google interrompue');
+    throw new Error(i18n.t('auth.login.googleInterrupted'));
   }
 
   const code = extractOAuthCodeFromCallback(authResult.url);

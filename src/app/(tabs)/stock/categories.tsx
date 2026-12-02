@@ -3,14 +3,15 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { FlatList, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { FlatList, Pressable, View } from 'react-native';
 import {
   Button,
-  Card,
-  Chip,
   Dialog,
   FAB,
   HelperText,
+  IconButton,
+  List,
   Portal,
   Snackbar,
   Text,
@@ -24,7 +25,7 @@ import { ScreenShell } from '@/components/ui/screen-shell';
 import { StateMessage } from '@/components/ui/state-message';
 import { brandColors } from '@/constants/colors';
 import { STOCK_ROUTE } from '@/constants/routes';
-import { radius, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { makeStyles } from '@/hooks/use-app-theme';
 import { useIsOffline } from '@/hooks/use-is-offline';
 import {
@@ -51,13 +52,17 @@ const DEFAULT_CATEGORY_COLOR = brandColors.green;
 
 const CATEGORY_COLOR_PRESETS = [
   '#2D6A4F',
+  '#52B788',
+  '#4D908E',
+  '#277DA1',
+  '#5E60CE',
+  '#9D4EDD',
+  '#E5989B',
+  '#E76F51',
   '#F4A261',
   '#E9C46A',
-  '#52B788',
-  '#E76F51',
-  '#5E60CE',
-  '#4D908E',
-  '#E5989B',
+  '#8D6E63',
+  '#9E9E9E',
 ] as const;
 
 const DEFAULT_FORM_VALUES: CategoryFormValues = {
@@ -147,6 +152,7 @@ function applyOptimisticCategoryDelete(queryClient: QueryClient, categoryId: str
 
 export default function CategoriesScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isOffline = useIsOffline();
   const styles = useStyles();
@@ -187,7 +193,10 @@ export default function CategoriesScreen() {
 
   const categories = useMemo(() => {
     return [...(categoriesQuery.data?.data ?? [])].sort((first, second) => {
-      return (first.name ?? '').localeCompare(second.name ?? '', 'fr', { sensitivity: 'base' });
+      if (first.isDefault !== second.isDefault) {
+        return first.isDefault ? -1 : 1;
+      }
+      return (first.name ?? '').localeCompare(second.name ?? '', undefined, { sensitivity: 'base' });
     });
   }, [categoriesQuery.data]);
 
@@ -261,17 +270,17 @@ export default function CategoriesScreen() {
       await refreshPendingActionsCount();
 
       if (result.status === 'synced' && result.syncedCount > 0) {
-        setSnackbarMessage(`${result.syncedCount} action(s) categories synchronisee(s).`);
+        setSnackbarMessage(t('offline.synced', { count: result.syncedCount }));
       }
 
       if (result.status === 'retry_later' && result.retryCount > 0) {
         setSnackbarMessage(
-          `${result.syncedCount} action(s) synchronisee(s), ${result.retryCount} encore en attente.`
+          t('offline.partiallySynced', { synced: result.syncedCount, pending: result.retryCount })
         );
       }
 
       if (result.status === 'failed' && result.failedCount > 0) {
-        setSnackbarMessage(`${result.failedCount} action(s) categories en echec.`);
+        setSnackbarMessage(t('offline.failed', { count: result.failedCount }));
       }
     } finally {
       setIsSyncingQueue(false);
@@ -283,6 +292,7 @@ export default function CategoriesScreen() {
     isSyncingQueue,
     queryClient,
     refreshPendingActionsCount,
+    t,
     updateCategoryMutation,
   ]);
 
@@ -302,7 +312,7 @@ export default function CategoriesScreen() {
         await enqueuePendingCategoryAction(actionInput);
         await refreshPendingActionsCount();
         closeFormDialog();
-        setSnackbarMessage('Categorie enregistree hors ligne. Synchronisation a venir.');
+        setSnackbarMessage(t('offline.savedOffline'));
         return;
       }
 
@@ -310,13 +320,13 @@ export default function CategoriesScreen() {
         await createCategoryMutation.mutateAsync({ data: payload });
         await invalidateCategoryRelatedQueries(queryClient);
         closeFormDialog();
-        setSnackbarMessage('Categorie creee.');
+        setSnackbarMessage(t('categories.created'));
       } catch (error) {
         if (shouldQueueAfterError(error)) {
           await enqueuePendingCategoryAction(actionInput);
           await refreshPendingActionsCount();
           closeFormDialog();
-          setSnackbarMessage('Reseau instable: creation en attente de synchronisation.');
+          setSnackbarMessage(t('offline.savedAfterNetworkError'));
           return;
         }
 
@@ -328,7 +338,7 @@ export default function CategoriesScreen() {
 
     const categoryId = editingCategory?.id;
     if (!categoryId) {
-      setSnackbarMessage('Categorie introuvable pour la modification.');
+      setSnackbarMessage(t('errors.unexpected'));
       return;
     }
 
@@ -343,7 +353,7 @@ export default function CategoriesScreen() {
       await enqueuePendingCategoryAction(actionInput);
       await refreshPendingActionsCount();
       closeFormDialog();
-      setSnackbarMessage('Modification enregistree hors ligne.');
+      setSnackbarMessage(t('offline.savedOffline'));
       return;
     }
 
@@ -354,14 +364,14 @@ export default function CategoriesScreen() {
       });
       await invalidateCategoryRelatedQueries(queryClient);
       closeFormDialog();
-      setSnackbarMessage('Categorie mise a jour.');
+      setSnackbarMessage(t('categories.updated'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
         applyOptimisticCategoryUpdate(queryClient, categoryId, payload);
         await enqueuePendingCategoryAction(actionInput);
         await refreshPendingActionsCount();
         closeFormDialog();
-        setSnackbarMessage('Reseau instable: modification en attente de synchronisation.');
+        setSnackbarMessage(t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -387,7 +397,7 @@ export default function CategoriesScreen() {
       await enqueuePendingCategoryAction(actionInput);
       await refreshPendingActionsCount();
       setDeleteTarget(null);
-      setSnackbarMessage('Suppression enregistree hors ligne.');
+      setSnackbarMessage(t('offline.savedOffline'));
       return;
     }
 
@@ -395,14 +405,14 @@ export default function CategoriesScreen() {
       await deleteCategoryMutation.mutateAsync({ id: categoryId });
       await invalidateCategoryRelatedQueries(queryClient);
       setDeleteTarget(null);
-      setSnackbarMessage('Categorie supprimee.');
+      setSnackbarMessage(t('categories.deleted'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
         applyOptimisticCategoryDelete(queryClient, categoryId);
         await enqueuePendingCategoryAction(actionInput);
         await refreshPendingActionsCount();
         setDeleteTarget(null);
-        setSnackbarMessage('Reseau instable: suppression en attente de synchronisation.');
+        setSnackbarMessage(t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -416,6 +426,7 @@ export default function CategoriesScreen() {
     isOffline,
     queryClient,
     refreshPendingActionsCount,
+    t,
   ]);
 
   const renderCategoryItem = useCallback(
@@ -425,48 +436,56 @@ export default function CategoriesScreen() {
       }
 
       return (
-        <Card mode="outlined" style={styles.categoryCard}>
-          <Card.Content style={styles.categoryCardContent}>
-            <View style={styles.categoryIdentity}>
+        <List.Item
+          title={item.name ?? ''}
+          description={item.isDefault ? t('categories.defaultDescription') : undefined}
+          style={styles.categoryRow}
+          left={() => (
+            <View style={styles.colorDotWrapper}>
               <View style={[styles.colorDot, { backgroundColor: item.color ?? DEFAULT_CATEGORY_COLOR }]} />
-              <View style={styles.categoryLabelBlock}>
-                <Text variant="titleMedium">{item.name ?? 'Categorie sans nom'}</Text>
-                <MutedText>{item.color ?? DEFAULT_CATEGORY_COLOR}</MutedText>
-              </View>
             </View>
-
+          )}
+          right={() => (
             <View style={styles.categoryActionsRow}>
-              <Button mode="outlined" icon="pencil" onPress={() => openEditDialog(item)} disabled={isSubmitting}>
-                Modifier
-              </Button>
-              <DangerButton
-                mode="outlined"
-                icon="delete-outline"
-                onPress={() => setDeleteTarget(item)}
-                disabled={isSubmitting}>
-                Supprimer
-              </DangerButton>
+              <IconButton
+                icon="pencil-outline"
+                accessibilityLabel={t('common.edit')}
+                onPress={() => openEditDialog(item)}
+                disabled={isSubmitting}
+              />
+              {!item.isDefault ? (
+                <IconButton
+                  icon="delete-outline"
+                  accessibilityLabel={t('common.delete')}
+                  onPress={() => setDeleteTarget(item)}
+                  disabled={isSubmitting}
+                />
+              ) : null}
             </View>
-          </Card.Content>
-        </Card>
+          )}
+        />
       );
     },
-    [isSubmitting, openEditDialog, styles]
+    [isSubmitting, openEditDialog, styles, t]
   );
 
   return (
     <ScreenShell
-      title="Categories"
-      subtitle="Cree, modifie et supprime tes categories sans quitter cet ecran.">
-      <Button mode="text" icon="arrow-left" onPress={() => router.dismissTo(STOCK_ROUTE)} disabled={isSubmitting}>
-        Retour au stock
+      title={t('categories.title')}>
+      <Button
+        mode="text"
+        icon="arrow-left"
+        onPress={() => router.dismissTo(STOCK_ROUTE)}
+        disabled={isSubmitting}
+        style={styles.backButton}>
+        {t('stock.backToStock')}
       </Button>
 
-      {isOffline ? <MutedText>Tu es hors ligne: les changements seront synchronises ensuite.</MutedText> : null}
+      {isOffline ? <MutedText>{t('common.offlineChangesHint')}</MutedText> : null}
 
       {pendingActionsCount > 0 ? (
         <PendingSyncCard
-          messages={[`${pendingActionsCount} action(s) categories en attente.`]}
+          messages={[t('offline.pendingCount', { count: pendingActionsCount })]}
           canSync={!isOffline}
           onSync={() => void syncPendingActions()}
           isSyncing={isSyncingQueue}
@@ -475,17 +494,17 @@ export default function CategoriesScreen() {
       ) : null}
 
       {categoriesQuery.isLoading ? (
-        <StateMessage message="Chargement des categories..." />
+        <StateMessage message={t('common.loading')} />
       ) : categoriesQuery.isError ? (
         <StateMessage tone="error" icon="alert-circle-outline" message={mapErrorToUi(categoriesQuery.error).message}>
           <Button mode="outlined" onPress={() => void handleRefresh()}>
-            Reessayer
+            {t('common.retry')}
           </Button>
         </StateMessage>
       ) : categories.length === 0 ? (
-        <StateMessage icon="shape-outline" message="Aucune categorie pour le moment.">
+        <StateMessage icon="shape-outline" message={t('categories.empty')}>
           <Button mode="contained" onPress={openCreateDialog} disabled={isSubmitting}>
-            Creer une categorie
+            {t('categories.create')}
           </Button>
         </StateMessage>
       ) : (
@@ -500,7 +519,7 @@ export default function CategoriesScreen() {
 
       <Portal>
         <Dialog visible={dialogMode !== null} onDismiss={closeFormDialog}>
-          <Dialog.Title>{dialogMode === 'edit' ? 'Modifier la categorie' : 'Creer une categorie'}</Dialog.Title>
+          <Dialog.Title>{dialogMode === 'edit' ? t('categories.edit') : t('categories.create')}</Dialog.Title>
           <Dialog.Content style={styles.dialogContent}>
             <Controller
               control={control}
@@ -508,7 +527,7 @@ export default function CategoriesScreen() {
               render={({ field: { value, onBlur, onChange } }) => (
                 <TextInput
                   mode="outlined"
-                  label="Nom"
+                  label={t('categories.name')}
                   value={value}
                   onBlur={onBlur}
                   onChangeText={onChange}
@@ -517,39 +536,19 @@ export default function CategoriesScreen() {
               )}
             />
             <HelperText type="error" visible={Boolean(formState.errors.name)}>
-              {formState.errors.name?.message}
+              {formState.errors.name?.message ? t(formState.errors.name.message) : null}
             </HelperText>
 
-            <Controller
-              control={control}
-              name="color"
-              render={({ field: { value, onBlur, onChange } }) => (
-                <TextInput
-                  mode="outlined"
-                  label="Couleur HEX"
-                  value={value}
-                  onBlur={onBlur}
-                  onChangeText={(text) => onChange(text.toUpperCase())}
-                  autoCapitalize="characters"
-                  error={Boolean(formState.errors.color)}
-                  right={<TextInput.Affix text={selectedColor} />}
-                />
-              )}
-            />
-            <HelperText type="error" visible={Boolean(formState.errors.color)}>
-              {formState.errors.color?.message}
-            </HelperText>
-
-            <Text variant="labelLarge">Suggestions</Text>
-            <View style={styles.colorChipsRow}>
+            <Text variant="labelLarge">{t('categories.color')}</Text>
+            <View style={styles.colorSwatchesRow}>
               {CATEGORY_COLOR_PRESETS.map((colorValue) => {
                 const isSelected = normalizeHexColor(selectedColor) === colorValue;
 
                 return (
-                  <Chip
+                  <Pressable
                     key={colorValue}
-                    selected={isSelected}
-                    mode={isSelected ? 'flat' : 'outlined'}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
                     onPress={() => {
                       setValue('color', colorValue, {
                         shouldDirty: true,
@@ -557,31 +556,36 @@ export default function CategoriesScreen() {
                       });
                       clearErrors('color');
                     }}
-                    selectedColor={getReadableTextColor(colorValue)}
-                    style={[styles.colorChip, { backgroundColor: colorValue }]}>
-                    {colorValue}
-                  </Chip>
+                    style={[
+                      styles.colorSwatch,
+                      { backgroundColor: colorValue },
+                      isSelected ? styles.colorSwatchSelected : null,
+                    ]}>
+                    {isSelected ? (
+                      <Text style={[styles.colorSwatchCheck, { color: getReadableTextColor(colorValue) }]}>✓</Text>
+                    ) : null}
+                  </Pressable>
                 );
               })}
             </View>
+            <HelperText type="error" visible={Boolean(formState.errors.color)}>
+              {formState.errors.color?.message ? t(formState.errors.color.message) : null}
+            </HelperText>
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={closeFormDialog} disabled={isSubmitting}>
-              Annuler
+              {t('common.cancel')}
             </Button>
             <Button onPress={() => void submitCategoryForm()} loading={isSubmitting} disabled={isSubmitting}>
-              Enregistrer
+              {t('common.save')}
             </Button>
           </Dialog.Actions>
         </Dialog>
 
         <Dialog visible={Boolean(deleteTarget)} onDismiss={() => setDeleteTarget(null)}>
-          <Dialog.Title>Supprimer cette categorie ?</Dialog.Title>
+          <Dialog.Title>{t('categories.deleteTitle', { name: deleteTarget?.name ?? '' })}</Dialog.Title>
           <Dialog.Content>
-            <Text>
-              Les produits relies conserveront leur categorie actuelle tant que la synchronisation n&apos;a
-              pas abouti.
-            </Text>
+            <Text>{t('categories.deleteBody')}</Text>
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setDeleteTarget(null)} disabled={isSubmitting}>
@@ -597,7 +601,7 @@ export default function CategoriesScreen() {
         </Dialog>
       </Portal>
 
-      <FAB icon="plus" style={styles.fab} label="Nouvelle categorie" onPress={openCreateDialog} />
+      <FAB icon="plus" style={styles.fab} label={t('categories.create')} onPress={openCreateDialog} />
 
       <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4500}>
         {snackbarMessage}
@@ -611,49 +615,56 @@ const useStyles = makeStyles(({ colors }) => ({
     flex: 1,
   },
   listContent: {
-    gap: spacing.sm + 2,
     paddingBottom: 96,
   },
-  categoryCard: {
-    borderRadius: radius.card,
-    borderColor: colors.outlineVariant,
+  backButton: {
+    alignSelf: 'flex-start',
   },
-  categoryCardContent: {
-    gap: spacing.sm + 2,
+  categoryRow: {
+    paddingVertical: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.outlineVariant,
   },
-  categoryIdentity: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm + 2,
-    flex: 1,
-  },
-  categoryLabelBlock: {
-    flex: 1,
-    gap: 2,
+  colorDotWrapper: {
+    justifyContent: 'center',
+    paddingLeft: spacing.sm,
   },
   // La bordure garde la pastille visible quelle que soit la couleur choisie.
   colorDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     borderWidth: 1,
     borderColor: colors.outline,
   },
   categoryActionsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: spacing.sm + 2,
+    alignItems: 'center',
   },
   dialogContent: {
     gap: spacing.sm,
   },
-  colorChipsRow: {
+  colorSwatchesRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
   },
-  colorChip: {
+  colorSwatch: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
     borderColor: colors.outline,
+  },
+  colorSwatchSelected: {
+    borderWidth: 3,
+    borderColor: colors.onSurface,
+  },
+  colorSwatchCheck: {
+    fontSize: 18,
+    fontWeight: '700',
   },
   fab: {
     position: 'absolute',

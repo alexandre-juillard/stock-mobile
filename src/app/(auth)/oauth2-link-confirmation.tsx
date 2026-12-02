@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, Snackbar, Text } from 'react-native-paper';
 
 import { MutedText } from '@/components/ui/muted-text';
@@ -20,6 +21,7 @@ import { getFirstRouteParam } from '@/utils/route-params';
 
 export default function OAuth2LinkConfirmationScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { setSession } = useAuth();
   const isOffline = useIsOffline();
   const params = useLocalSearchParams<{ linkContext?: string | string[] }>();
@@ -35,7 +37,7 @@ export default function OAuth2LinkConfirmationScreen() {
   const applySessionAndRedirect = useCallback(
     async (tokens: LoginResponse) => {
       if (!tokens.accessToken || !tokens.refreshToken) {
-        throw new Error('Jetons de session manquants');
+        throw new Error(t('auth.login.missingTokens'));
       }
 
       await setSession({
@@ -45,7 +47,7 @@ export default function OAuth2LinkConfirmationScreen() {
 
       router.replace(STOCK_ROUTE);
     },
-    [router, setSession]
+    [router, setSession, t]
   );
 
   useEffect(() => {
@@ -86,7 +88,7 @@ export default function OAuth2LinkConfirmationScreen() {
 
   const submitDecision = async (decision: LinkDecisionRequestDecision) => {
     if (!hasLinkContext) {
-      setSnackbarMessage('Contexte de liaison manquant. Recommence la connexion Google.');
+      setSnackbarMessage(t('auth.link.missingContext'));
       return;
     }
 
@@ -94,7 +96,7 @@ export default function OAuth2LinkConfirmationScreen() {
 
     if (isOffline) {
       await enqueuePendingOAuth2LinkDecision(request);
-      setSnackbarMessage('Decision enregistree hors ligne. Synchronisation a la reprise.');
+      setSnackbarMessage(t('auth.link.queued'));
       return;
     }
 
@@ -107,15 +109,15 @@ export default function OAuth2LinkConfirmationScreen() {
   };
 
   return (
-    <ScreenShell title="Liaison de compte" subtitle="Un compte existe deja avec cet email.">
-      <Text>Un compte local existe deja avec cet email. Veux-tu le lier avec Google ?</Text>
+    <ScreenShell title={t('auth.link.title')} subtitle={t('auth.link.subtitle')}>
+      <Text>{t('auth.link.question')}</Text>
 
       {!hasLinkContext ? (
-        <Text>Le contexte de liaison est absent ou expire. Recommence la connexion Google.</Text>
+        <Text>{t('auth.link.expired')}</Text>
       ) : null}
 
       {isOffline ? (
-        <MutedText>Tu es hors ligne. Ta decision sera synchronisee des que la connexion revient.</MutedText>
+        <MutedText>{t('auth.link.offlineHint')}</MutedText>
       ) : null}
 
       <Button
@@ -123,7 +125,7 @@ export default function OAuth2LinkConfirmationScreen() {
         onPress={() => submitDecision(LinkDecision.LINK)}
         loading={decisionMutation.isPending}
         disabled={decisionMutation.isPending || !hasLinkContext}>
-        Lier mon compte
+        {t('auth.link.link')}
       </Button>
 
       <Button
@@ -131,7 +133,7 @@ export default function OAuth2LinkConfirmationScreen() {
         onPress={() => submitDecision(LinkDecision.DECLINE)}
         loading={decisionMutation.isPending}
         disabled={decisionMutation.isPending || !hasLinkContext}>
-        Garder des comptes separes
+        {t('auth.link.decline')}
       </Button>
 
       <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4000}>

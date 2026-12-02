@@ -1,8 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import i18n from '@/i18n';
 import { ApiClientError, NetworkError } from '@/services/api/http-client';
-
-const SYNC_ERROR_FALLBACK_MESSAGE = 'Erreur de synchronisation';
 
 export type QueueFlushStatus = 'none' | 'synced' | 'retry_later' | 'failed';
 
@@ -56,7 +55,7 @@ function withFailedAttempt<T extends QueuedEntryMeta>(entry: T, error: unknown):
   return {
     ...entry,
     attempts: entry.attempts + 1,
-    lastErrorMessage: error instanceof Error ? error.message : SYNC_ERROR_FALLBACK_MESSAGE,
+    lastErrorMessage: error instanceof Error ? error.message : i18n.t('errors.sync'),
   };
 }
 
@@ -233,7 +232,7 @@ export function createSingleRequestQueue<TRequest>(
         }
 
         await writeEntry(withFailedAttempt(entry, error));
-        return { status: 'retry_later', message: retryLaterMessage };
+        return { status: 'retry_later', message: i18n.t(retryLaterMessage) };
       }
     },
   };

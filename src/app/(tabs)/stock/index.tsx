@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { Button, Card, Chip, FAB, Searchbar, Text } from 'react-native-paper';
 
@@ -19,6 +20,7 @@ import { mapErrorToUi } from '@/utils/error-mapper';
 
 export default function StockListScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const isOffline = useIsOffline();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -100,7 +102,7 @@ export default function StockListScreen() {
           <Card.Content style={styles.itemContent}>
             <View style={styles.itemHeader}>
               <Text variant="titleMedium" style={styles.itemName}>
-                {item.product?.name ?? 'Produit sans nom'}
+                {item.product?.name ?? t('stock.unnamedProduct')}
               </Text>
               {item.status ? <StockStatusBadge status={item.status} /> : null}
             </View>
@@ -108,24 +110,27 @@ export default function StockListScreen() {
               {item.quantity ?? 0} {item.product?.baseUnit?.label ?? item.product?.baseUnit?.code ?? ''}
             </MutedText>
             {item.product?.category?.name ? (
-              <MutedText variant="labelSmall">{item.product.category.name}</MutedText>
+              <View style={styles.categoryRow}>
+                <View style={[styles.categoryDot, { backgroundColor: item.product.category.color }]} />
+                <MutedText variant="labelSmall">{item.product.category.name}</MutedText>
+              </View>
             ) : null}
           </Card.Content>
         </Card>
       );
     },
-    [router]
+    [router, t]
   );
 
   const isInitialLoading = stockItemsQuery.isLoading || categoriesQuery.isLoading;
   const hasLoadError = stockItemsQuery.isError || categoriesQuery.isError;
 
   return (
-    <ScreenShell title="Mon stock">
-      {isOffline ? <MutedText>Tu es hors ligne : dernières données synchronisées affichées.</MutedText> : null}
+    <ScreenShell title={t('stock.list.title')}>
+      {isOffline ? <MutedText>{t('common.offlineCachedHint')}</MutedText> : null}
 
       <Searchbar
-        placeholder="Rechercher un produit"
+        placeholder={t('stock.list.search')}
         value={searchQuery}
         onChangeText={setSearchQuery}
         style={styles.searchbar}
@@ -145,7 +150,7 @@ export default function StockListScreen() {
               onPress={resetCategoryFilter}
               mode={selectedCategoryIds.length === 0 ? 'flat' : 'outlined'}
               style={styles.categoryChip}>
-              Toutes
+              {t('stock.list.allCategories')}
             </Chip>
           }
         />
@@ -156,11 +161,11 @@ export default function StockListScreen() {
         icon="shape-outline"
         onPress={() => router.push(CATEGORIES_ROUTE)}
         style={styles.manageCategoriesButton}>
-        Gerer les categories
+        {t('stock.list.manageCategories')}
       </Button>
 
       {isInitialLoading ? (
-        <StateMessage message="Chargement de ton stock..." />
+        <StateMessage message={t('stock.list.loading')} />
       ) : hasLoadError ? (
         <StateMessage
           tone="error"
@@ -172,8 +177,8 @@ export default function StockListScreen() {
           icon="fridge-outline"
           message={
             stockItems.length === 0
-              ? 'Ton garde-manger est vide pour le moment.'
-              : 'Aucun produit ne correspond à ta recherche.'
+              ? t('stock.list.empty')
+              : t('stock.list.noMatch')
           }
         />
       ) : (
@@ -189,7 +194,7 @@ export default function StockListScreen() {
 
       <FAB
         icon="plus"
-        label="Ajouter un produit"
+        label={t('stock.list.addProduct')}
         style={styles.fab}
         onPress={() => router.push(STOCK_FORM_ROUTE)}
       />
@@ -232,6 +237,16 @@ const styles = StyleSheet.create({
   },
   itemName: {
     flexShrink: 1,
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  categoryDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
   fab: {
     position: 'absolute',

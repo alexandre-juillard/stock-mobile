@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FlatList, RefreshControl, View } from 'react-native';
 import {
   Button,
@@ -16,6 +17,7 @@ import {
 
 import { DangerButton } from '@/components/ui/danger-button';
 import { MutedText } from '@/components/ui/muted-text';
+import i18n from '@/i18n';
 import { PendingSyncCard } from '@/components/ui/pending-sync-card';
 import { ScreenShell } from '@/components/ui/screen-shell';
 import { StateMessage } from '@/components/ui/state-message';
@@ -142,7 +144,7 @@ function applyOptimisticAdd(
   product: ProductResponse
 ): void {
   const nextItem = createOptimisticItem(product);
-  const categoryName = product.category?.name ?? 'Sans categorie';
+  const categoryName = product.category?.name ?? '';
   const categoryColor = product.category?.color ?? UNCATEGORIZED_COLOR;
 
   queryClient.setQueriesData<ListShoppingListQueryResult>(
@@ -152,7 +154,7 @@ function applyOptimisticAdd(
         let hasCategory = false;
 
         const nextGroups = groups.map((group) => {
-          const groupName = group.category?.name ?? 'Sans categorie';
+          const groupName = group.category?.name ?? '';
           if (groupName !== categoryName) {
             return group;
           }
@@ -280,6 +282,7 @@ function applyOptimisticFinish(queryClient: QueryClient): void {
 }
 
 export default function ShoppingListScreen() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isOffline = useIsOffline();
   const styles = useStyles();
@@ -375,7 +378,7 @@ export default function ShoppingListScreen() {
         normalizedSearchQuery ? (product.name ?? '').toLowerCase().includes(normalizedSearchQuery) : true
       )
       .sort((first, second) => {
-        return (first.name ?? '').localeCompare(second.name ?? '', 'fr', { sensitivity: 'base' });
+        return (first.name ?? '').localeCompare(second.name ?? '', undefined, { sensitivity: 'base' });
       });
   }, [addItemDialog, existingProductIds, products]);
 
@@ -453,18 +456,18 @@ export default function ShoppingListScreen() {
 
       if (result.status === 'retry_later' && result.retryCount > 0) {
         setSnackbarMessage(
-          `${result.syncedCount} action(s) synchronisee(s), ${result.retryCount} encore en attente.`
+          i18n.t('offline.partiallySynced', { synced: result.syncedCount, pending: result.retryCount })
         );
         return;
       }
 
       if (result.status === 'failed' && result.failedCount > 0) {
-        setSnackbarMessage(`${result.failedCount} action(s) ont echoue a la synchronisation.`);
+        setSnackbarMessage(i18n.t('offline.failed', { count: result.failedCount }));
         return;
       }
 
       if (result.status === 'synced' && result.syncedCount > 0) {
-        setSnackbarMessage(`${result.syncedCount} action(s) hors ligne synchronisee(s).`);
+        setSnackbarMessage(i18n.t('offline.synced', { count: result.syncedCount }));
       }
     } finally {
       setIsSyncingQueue(false);
@@ -493,7 +496,7 @@ export default function ShoppingListScreen() {
 
         return {
           ...currentDialog,
-          errorMessage: 'Choisis un produit a ajouter',
+          errorMessage: 'validation.productRequired',
         };
       });
       return;
@@ -510,7 +513,7 @@ export default function ShoppingListScreen() {
     };
 
     if (isOffline) {
-      await enqueueAction(actionInput, 'Article ajoute hors ligne. Synchronisation a venir.');
+      await enqueueAction(actionInput, i18n.t('offline.savedOffline'));
       return;
     }
 
@@ -519,10 +522,10 @@ export default function ShoppingListScreen() {
     try {
       await addShoppingListItem({ productId: selectedProduct.id });
       await invalidateShoppingListQueries(queryClient, false);
-      setSnackbarMessage('Article ajoute a la liste de courses.');
+      setSnackbarMessage(i18n.t('stock.detail.addedToShoppingList'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueueAction(actionInput, 'Reseau instable: ajout place en file hors ligne.');
+        await enqueueAction(actionInput, i18n.t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -539,12 +542,12 @@ export default function ShoppingListScreen() {
       const productId = item.product?.id;
 
       if (!itemId || !productId) {
-        setSnackbarMessage('Impossible de cocher cet article.');
+        setSnackbarMessage(i18n.t('errors.unexpected'));
         return;
       }
 
       if (isOptimisticItem(itemId)) {
-        setSnackbarMessage('Synchronise d abord cet article avant de le cocher.');
+        setSnackbarMessage(i18n.t('shopping.syncFirst'));
         return;
       }
 
@@ -579,7 +582,7 @@ export default function ShoppingListScreen() {
 
         return {
           ...currentDialog,
-          errorMessage: 'Renseigne une quantite strictement positive',
+          errorMessage: 'validation.quantityPositive',
         };
       });
       return;
@@ -593,7 +596,7 @@ export default function ShoppingListScreen() {
 
         return {
           ...currentDialog,
-          errorMessage: 'Choisis une unite',
+          errorMessage: 'validation.unitRequired',
         };
       });
       return;
@@ -624,7 +627,7 @@ export default function ShoppingListScreen() {
     setCheckItemDialog(null);
 
     if (isOffline) {
-      await enqueueAction(actionInput, 'Article coche hors ligne. Synchronisation a venir.');
+      await enqueueAction(actionInput, i18n.t('offline.savedOffline'));
       return;
     }
 
@@ -636,10 +639,10 @@ export default function ShoppingListScreen() {
         checkedUnitId: actionInput.payload.checkedUnitId,
       });
       await invalidateShoppingListQueries(queryClient, false);
-      setSnackbarMessage('Article coche.');
+      setSnackbarMessage(i18n.t('shopping.checked'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueueAction(actionInput, 'Reseau instable: action enregistree hors ligne.');
+        await enqueueAction(actionInput, i18n.t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -658,7 +661,7 @@ export default function ShoppingListScreen() {
       }
 
       if (isOptimisticItem(itemId)) {
-        setSnackbarMessage('Synchronise d abord cet article avant de le modifier.');
+        setSnackbarMessage(i18n.t('shopping.syncFirst'));
         return;
       }
 
@@ -672,7 +675,7 @@ export default function ShoppingListScreen() {
       };
 
       if (isOffline) {
-        await enqueueAction(actionInput, 'Article decoche hors ligne.');
+        await enqueueAction(actionInput, i18n.t('offline.savedOffline'));
         return;
       }
 
@@ -683,7 +686,7 @@ export default function ShoppingListScreen() {
         await invalidateShoppingListQueries(queryClient, false);
       } catch (error) {
         if (shouldQueueAfterError(error)) {
-          await enqueueAction(actionInput, 'Reseau instable: action enregistree hors ligne.');
+          await enqueueAction(actionInput, i18n.t('offline.savedAfterNetworkError'));
           return;
         }
 
@@ -704,7 +707,7 @@ export default function ShoppingListScreen() {
       }
 
       if (isOptimisticItem(itemId)) {
-        setSnackbarMessage('Synchronise d abord cet article avant de le supprimer.');
+        setSnackbarMessage(i18n.t('shopping.syncFirst'));
         return;
       }
 
@@ -718,7 +721,7 @@ export default function ShoppingListScreen() {
       };
 
       if (isOffline) {
-        await enqueueAction(actionInput, 'Article supprime hors ligne.');
+        await enqueueAction(actionInput, i18n.t('offline.savedOffline'));
         return;
       }
 
@@ -729,7 +732,7 @@ export default function ShoppingListScreen() {
         await invalidateShoppingListQueries(queryClient, false);
       } catch (error) {
         if (shouldQueueAfterError(error)) {
-          await enqueueAction(actionInput, 'Reseau instable: suppression en file hors ligne.');
+          await enqueueAction(actionInput, i18n.t('offline.savedAfterNetworkError'));
           return;
         }
 
@@ -751,7 +754,7 @@ export default function ShoppingListScreen() {
     };
 
     if (isOffline) {
-      await enqueueAction(actionInput, 'Liste videe hors ligne.');
+      await enqueueAction(actionInput, i18n.t('offline.savedOffline'));
       return;
     }
 
@@ -760,10 +763,10 @@ export default function ShoppingListScreen() {
     try {
       await clearShoppingList();
       await invalidateShoppingListQueries(queryClient, false);
-      setSnackbarMessage('Liste de courses videe.');
+      setSnackbarMessage(i18n.t('shopping.cleared'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueueAction(actionInput, 'Reseau instable: action en file hors ligne.');
+        await enqueueAction(actionInput, i18n.t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -783,7 +786,7 @@ export default function ShoppingListScreen() {
     };
 
     if (isOffline) {
-      await enqueueAction(actionInput, 'Finalisation enregistree hors ligne.');
+      await enqueueAction(actionInput, i18n.t('offline.savedOffline'));
       return;
     }
 
@@ -795,12 +798,12 @@ export default function ShoppingListScreen() {
       const processedCount = response.data.processedCount ?? 0;
       setSnackbarMessage(
         processedCount > 0
-          ? `${processedCount} article(s) transferes vers le stock.`
-          : 'Aucun article coche a finaliser.'
+          ? i18n.t('shopping.finished', { count: processedCount })
+          : i18n.t('shopping.nothingToFinish')
       );
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueueAction(actionInput, 'Reseau instable: finalisation en file hors ligne.');
+        await enqueueAction(actionInput, i18n.t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -817,7 +820,7 @@ export default function ShoppingListScreen() {
     };
 
     if (isOffline) {
-      await enqueueAction(actionInput, 'Verification des seuils planifiee hors ligne.');
+      await enqueueAction(actionInput, i18n.t('offline.savedOffline'));
       return;
     }
 
@@ -830,12 +833,12 @@ export default function ShoppingListScreen() {
       const addedCount = response.data.addedCount ?? 0;
       setSnackbarMessage(
         addedCount > 0
-          ? `${addedCount} article(s) ajoute(s) automatiquement aux courses.`
-          : 'Aucun nouvel article ajoute depuis les seuils bas.'
+          ? i18n.t('shopping.thresholdsAdded', { count: addedCount })
+          : i18n.t('shopping.thresholdsNone')
       );
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueueAction(actionInput, 'Reseau instable: verification en file hors ligne.');
+        await enqueueAction(actionInput, i18n.t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -847,7 +850,7 @@ export default function ShoppingListScreen() {
 
   const renderShoppingListGroup = useCallback(
     ({ item }: { item: ShoppingListCategoryGroupResponse }) => {
-      const categoryName = item.category?.name ?? 'Sans categorie';
+      const categoryName = item.category?.name ?? '';
       const categoryColor = item.category?.color ?? UNCATEGORIZED_COLOR;
       const groupItems = item.items ?? [];
 
@@ -872,36 +875,38 @@ export default function ShoppingListScreen() {
                     shoppingItem.isChecked ? styles.shoppingItemRowChecked : null,
                   ]}>
                   <View style={styles.shoppingItemMain}>
-                    <Text variant="titleMedium">{shoppingItem.product?.name ?? 'Produit sans nom'}</Text>
+                    <Text variant="titleMedium">{shoppingItem.product?.name ?? t('stock.unnamedProduct')}</Text>
 
                     <View style={styles.shoppingItemMetaRow}>
                       {shoppingItem.addedAutomatically ? (
                         <Chip compact mode="outlined" icon="auto-fix">
-                          Auto
+                          {t('shopping.auto')}
                         </Chip>
                       ) : null}
 
                       {optimistic ? (
                         <Chip compact mode="outlined" icon="clock-outline">
-                          En attente sync
+                          {t('shopping.pendingSync')}
                         </Chip>
                       ) : null}
 
                       {shoppingItem.isChecked ? (
                         <Chip compact icon="check-circle-outline" mode="flat">
-                          Coche
+                          {t('shopping.checkedBadge')}
                         </Chip>
                       ) : (
                         <Chip compact icon="cart-outline" mode="outlined">
-                          A acheter
+                          {t('shopping.toBuy')}
                         </Chip>
                       )}
                     </View>
 
                     {shoppingItem.isChecked ? (
                       <MutedText>
-                        Achat: {formatNumber(normalizeQuantity(shoppingItem.checkedQuantity))}{' '}
-                        {shoppingItem.checkedUnit?.label ?? shoppingItem.checkedUnit?.code ?? ''}
+                        {t('shopping.purchased', {
+                          quantity: formatNumber(normalizeQuantity(shoppingItem.checkedQuantity)),
+                          unit: shoppingItem.checkedUnit?.label ?? shoppingItem.checkedUnit?.code ?? '',
+                        })}
                       </MutedText>
                     ) : null}
                   </View>
@@ -913,7 +918,7 @@ export default function ShoppingListScreen() {
                         icon="undo-variant"
                         onPress={() => void handleUncheckItem(shoppingItem)}
                         disabled={isBusy || optimistic}>
-                        Decocher
+                        {t('shopping.uncheck')}
                       </Button>
                     ) : (
                       <Button
@@ -921,7 +926,7 @@ export default function ShoppingListScreen() {
                         icon="check"
                         onPress={() => handleOpenCheckDialog(shoppingItem)}
                         disabled={isBusy || optimistic}>
-                        Cocher
+                        {t('shopping.check')}
                       </Button>
                     )}
 
@@ -929,7 +934,7 @@ export default function ShoppingListScreen() {
                       icon="delete-outline"
                       onPress={() => void handleDeleteItem(shoppingItem)}
                       disabled={isBusy || optimistic}>
-                      Supprimer
+                      {t('common.delete')}
                     </DangerButton>
                   </View>
                 </View>
@@ -939,7 +944,7 @@ export default function ShoppingListScreen() {
         </Card>
       );
     },
-    [handleDeleteItem, handleOpenCheckDialog, handleUncheckItem, isBusy, styles]
+    [handleDeleteItem, handleOpenCheckDialog, handleUncheckItem, isBusy, styles, t]
   );
 
   const isInitialLoading = shoppingListQuery.isLoading;
@@ -948,13 +953,13 @@ export default function ShoppingListScreen() {
 
   return (
     <ScreenShell
-      title="Liste de courses"
-      subtitle="Coche tes achats et finalise pour mettre a jour ton stock automatiquement.">
-      {isOffline ? <MutedText>Tu es hors ligne: tes actions seront synchronisees plus tard.</MutedText> : null}
+      title={t('shopping.title')}
+      subtitle={t('shopping.subtitle')}>
+      {isOffline ? <MutedText>{t('common.offlineChangesHint')}</MutedText> : null}
 
       {pendingActionsCount > 0 ? (
         <PendingSyncCard
-          messages={[`${pendingActionsCount} action(s) en attente de synchronisation.`]}
+          messages={[t('offline.pendingCount', { count: pendingActionsCount })]}
           canSync={!isOffline}
           onSync={() => void handleSyncQueue()}
           isSyncing={isSyncingQueue}
@@ -964,9 +969,11 @@ export default function ShoppingListScreen() {
 
       <Card mode="outlined" style={styles.summaryCard}>
         <Card.Content style={styles.summaryContent}>
-          <Text>{totalItemsCount} article(s) au total</Text>
-          <Text>{checkedItemsCount} coche(s)</Text>
-          {optimisticItemsCount > 0 ? <Text>{optimisticItemsCount} en attente sync</Text> : null}
+          <Text>{t('shopping.totalCount', { count: totalItemsCount })}</Text>
+          <Text>{t('shopping.checkedCount', { count: checkedItemsCount })}</Text>
+          {optimisticItemsCount > 0 ? (
+            <Text>{t('offline.pendingCount', { count: optimisticItemsCount })}</Text>
+          ) : null}
         </Card.Content>
       </Card>
 
@@ -976,14 +983,14 @@ export default function ShoppingListScreen() {
           icon="update"
           onPress={() => void handleCheckThresholds()}
           disabled={isBusy}>
-          Verifier seuils
+          {t('shopping.checkThresholds')}
         </Button>
         <Button
           mode="outlined"
           icon="delete-sweep-outline"
           onPress={() => setIsClearDialogVisible(true)}
           disabled={isBusy || totalItemsCount === 0}>
-          Vider
+          {t('shopping.clear')}
         </Button>
       </View>
 
@@ -993,26 +1000,26 @@ export default function ShoppingListScreen() {
           icon="basket-check"
           onPress={() => setIsFinishDialogVisible(true)}
           disabled={isBusy || checkedItemsCount === 0}>
-          Finaliser les courses
+          {t('shopping.finish')}
         </Button>
       </View>
 
       {productsQuery.isError ? (
-        <MutedText>Le chargement des produits a echoue: l ajout manuel peut etre limite.</MutedText>
+        <MutedText>{t('shopping.productsLoadError')}</MutedText>
       ) : null}
 
       {isInitialLoading ? (
-        <StateMessage message="Chargement de ta liste de courses..." />
+        <StateMessage message={t('common.loading')} />
       ) : hasLoadError ? (
         <StateMessage tone="error" icon="alert-circle-outline" message={mapErrorToUi(shoppingListQuery.error).message}>
           <Button mode="outlined" onPress={() => void handleRefresh()}>
-            Reessayer
+            {t('common.retry')}
           </Button>
         </StateMessage>
       ) : shoppingGroups.length === 0 ? (
-        <StateMessage icon="cart-off" message="Ta liste de courses est vide.">
+        <StateMessage icon="cart-off" message={t('shopping.empty')}>
           <Button mode="contained" onPress={handleOpenAddItemDialog} disabled={isBusy}>
-            Ajouter un article
+            {t('shopping.addItem')}
           </Button>
         </StateMessage>
       ) : (
@@ -1028,7 +1035,7 @@ export default function ShoppingListScreen() {
 
       <FAB
         icon="plus"
-        label="Ajouter"
+        label={t('common.add')}
         style={styles.fab}
         onPress={handleOpenAddItemDialog}
         disabled={isBusy}
@@ -1036,11 +1043,11 @@ export default function ShoppingListScreen() {
 
       <Portal>
         <Dialog visible={Boolean(addItemDialog)} onDismiss={() => setAddItemDialog(null)}>
-          <Dialog.Title>Ajouter un article</Dialog.Title>
+          <Dialog.Title>{t('shopping.addItem')}</Dialog.Title>
           <Dialog.Content style={styles.dialogContent}>
             <TextInput
               mode="outlined"
-              label="Rechercher un produit"
+              label={t('stock.list.search')}
               value={addItemDialog?.searchQuery ?? ''}
               onChangeText={(text) => {
                 setAddItemDialog((currentDialog) => {
@@ -1059,7 +1066,7 @@ export default function ShoppingListScreen() {
 
             <View style={styles.optionsWrap}>
               {addDialogAvailableProducts.length === 0 ? (
-                <MutedText>Aucun produit disponible pour cet ajout.</MutedText>
+                <MutedText>{t('shopping.noProductAvailable')}</MutedText>
               ) : (
                 addDialogAvailableProducts.map((product) => {
                   if (!product.id) {
@@ -1095,28 +1102,28 @@ export default function ShoppingListScreen() {
 
             {addItemDialog?.errorMessage ? (
               <HelperText type="error" visible>
-                {addItemDialog.errorMessage}
+                {t(addItemDialog.errorMessage)}
               </HelperText>
             ) : null}
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setAddItemDialog(null)}>Annuler</Button>
-            <Button onPress={() => void handleSubmitAddItem()}>Ajouter</Button>
+            <Button onPress={() => setAddItemDialog(null)}>{t('common.cancel')}</Button>
+            <Button onPress={() => void handleSubmitAddItem()}>{t('common.add')}</Button>
           </Dialog.Actions>
         </Dialog>
 
         <Dialog visible={Boolean(checkItemDialog)} onDismiss={() => setCheckItemDialog(null)}>
-          <Dialog.Title>Cocher l article</Dialog.Title>
+          <Dialog.Title>{t('shopping.checkTitle')}</Dialog.Title>
           <Dialog.Content style={styles.dialogContent}>
             <Text>
               {checkItemDialog?.productId
-                ? productsById.get(checkItemDialog.productId)?.name ?? 'Produit'
-                : 'Produit'}
+                ? productsById.get(checkItemDialog.productId)?.name ?? ''
+                : ''}
             </Text>
 
             <TextInput
               mode="outlined"
-              label="Quantite achetee"
+              label={t('shopping.purchasedQuantity')}
               keyboardType="decimal-pad"
               value={checkItemDialog?.quantity ?? ''}
               onChangeText={(text) => {
@@ -1134,12 +1141,12 @@ export default function ShoppingListScreen() {
               }}
             />
 
-            <Text variant="labelLarge">Unite</Text>
+            <Text variant="labelLarge">{t('recipes.form.unit')}</Text>
             {checkDialogUnitsQuery.isLoading ? (
-              <MutedText>Chargement des unites...</MutedText>
+              <MutedText>{t('common.loading')}</MutedText>
             ) : checkDialogUnitsQuery.isError ? (
               <HelperText type="error" visible>
-                Impossible de charger les unites.
+                {t('recipes.form.unitsError')}
               </HelperText>
             ) : (
               <View style={styles.optionsWrap}>
@@ -1174,37 +1181,35 @@ export default function ShoppingListScreen() {
 
             {checkItemDialog?.errorMessage ? (
               <HelperText type="error" visible>
-                {checkItemDialog.errorMessage}
+                {t(checkItemDialog.errorMessage)}
               </HelperText>
             ) : null}
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setCheckItemDialog(null)}>Annuler</Button>
-            <Button onPress={() => void handleSubmitCheckItem()}>Valider</Button>
+            <Button onPress={() => setCheckItemDialog(null)}>{t('common.cancel')}</Button>
+            <Button onPress={() => void handleSubmitCheckItem()}>{t('common.confirm')}</Button>
           </Dialog.Actions>
         </Dialog>
 
         <Dialog visible={isClearDialogVisible} onDismiss={() => setIsClearDialogVisible(false)}>
-          <Dialog.Title>Vider la liste ?</Dialog.Title>
+          <Dialog.Title>{t('shopping.clearTitle')}</Dialog.Title>
           <Dialog.Content>
-            <Text>Tous les articles de la liste de courses seront supprimes.</Text>
+            <Text>{t('shopping.clearBody')}</Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setIsClearDialogVisible(false)}>Annuler</Button>
-            <DangerButton onPress={() => void handleConfirmClearList()}>Vider</DangerButton>
+            <Button onPress={() => setIsClearDialogVisible(false)}>{t('common.cancel')}</Button>
+            <DangerButton onPress={() => void handleConfirmClearList()}>{t('shopping.clear')}</DangerButton>
           </Dialog.Actions>
         </Dialog>
 
         <Dialog visible={isFinishDialogVisible} onDismiss={() => setIsFinishDialogVisible(false)}>
-          <Dialog.Title>Finaliser les courses ?</Dialog.Title>
+          <Dialog.Title>{t('shopping.finishTitle')}</Dialog.Title>
           <Dialog.Content>
-            <Text>
-              Les articles coches seront retires de la liste et reportes dans ton stock.
-            </Text>
+            <Text>{t('shopping.finishBody')}</Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setIsFinishDialogVisible(false)}>Annuler</Button>
-            <Button onPress={() => void handleConfirmFinishList()}>Finaliser</Button>
+            <Button onPress={() => setIsFinishDialogVisible(false)}>{t('common.cancel')}</Button>
+            <Button onPress={() => void handleConfirmFinishList()}>{t('shopping.finishShort')}</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>

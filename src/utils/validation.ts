@@ -2,24 +2,26 @@ import { z } from 'zod';
 
 import { parseDecimalInput } from '@/utils/format';
 
+// Les messages sont des clés de traduction (voir src/i18n), traduites à l'affichage.
+
 export const loginSchema = z.object({
-  email: z.string().email('Email invalide'),
-  password: z.string().min(1, 'Le mot de passe est requis'),
+  email: z.string().email('validation.emailInvalid'),
+  password: z.string().min(1, 'validation.passwordRequired'),
   rememberMe: z.boolean(),
 });
 
 export type LoginFormValues = z.infer<typeof loginSchema>;
 
-export const PASSWORD_MISMATCH_MESSAGE = 'Les mots de passe ne correspondent pas';
+export const PASSWORD_MISMATCH_MESSAGE = 'validation.passwordMismatch';
 
-const newPasswordField = z.string().min(8, 'Le mot de passe doit contenir au moins 8 caracteres');
-const passwordConfirmationField = z.string().min(1, 'La confirmation du mot de passe est requise');
+const newPasswordField = z.string().min(8, 'validation.passwordTooShort');
+const passwordConfirmationField = z.string().min(1, 'validation.passwordConfirmationRequired');
 
 export const registerSchema = z
   .object({
-    firstName: z.string().min(1, 'Le prenom est requis'),
-    lastName: z.string().min(1, 'Le nom est requis'),
-    email: z.string().email('Email invalide'),
+    firstName: z.string().min(1, 'validation.firstNameRequired'),
+    lastName: z.string().min(1, 'validation.lastNameRequired'),
+    email: z.string().email('validation.emailInvalid'),
     password: newPasswordField,
     confirmPassword: passwordConfirmationField,
   })
@@ -31,13 +33,13 @@ export const registerSchema = z
 export type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export const resendConfirmationSchema = z.object({
-  email: z.string().email('Email invalide'),
+  email: z.string().email('validation.emailInvalid'),
 });
 
 export type ResendConfirmationFormValues = z.infer<typeof resendConfirmationSchema>;
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().email('Email invalide'),
+  email: z.string().email('validation.emailInvalid'),
 });
 
 export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
@@ -50,91 +52,78 @@ export const notificationSettingsSchema = z.object({
   expirationAlertDays: z
     .string()
     .trim()
-    .min(1, 'Le delai d alerte est requis')
-    .regex(POSITIVE_INTEGER_PATTERN, 'Renseigne un nombre entier positif')
+    .min(1, 'validation.alertDaysRequired')
+    .regex(POSITIVE_INTEGER_PATTERN, 'validation.positiveInteger')
     .transform((value) => Number.parseInt(value, 10))
     .refine((value) => value >= 1, {
-      message: 'Le delai doit etre superieur ou egal a 1',
+      message: 'validation.alertDaysMin',
     }),
 });
 
 export type NotificationSettingsFormValues = z.input<typeof notificationSettingsSchema>;
 
 export const stockFormSchema = z.object({
-  productName: z
-    .string()
-    .trim()
-    .min(1, 'Le nom du produit est requis'),
-  categoryId: z.string().min(1, 'La categorie est requise'),
+  productName: z.string().trim().min(1, 'validation.productNameRequired'),
+  categoryId: z.string().min(1, 'validation.categoryRequired'),
   quantityTypeId: z.string().optional(),
   baseUnitId: z.string().optional(),
   quantity: z
     .string()
     .trim()
-    .min(1, 'La quantite est requise')
+    .min(1, 'validation.quantityRequired')
     .refine((value) => NON_NEGATIVE_NUMBER_PATTERN.test(value), {
-      message: 'Renseigne une quantite valide (>= 0)',
+      message: 'validation.quantityInvalid',
     }),
   lowThreshold: z
     .string()
     .trim()
     .optional()
     .refine((value) => !value || NON_NEGATIVE_NUMBER_PATTERN.test(value), {
-      message: 'Le seuil bas doit etre un nombre positif ou vide',
+      message: 'validation.lowThresholdInvalid',
     }),
   expirationDate: z
     .string()
     .trim()
     .optional()
     .refine((value) => !value || ISO_DATE_PATTERN.test(value), {
-      message: 'Utilise le format AAAA-MM-JJ',
+      message: 'validation.dateFormat',
     }),
 });
 
 export type StockFormValues = z.infer<typeof stockFormSchema>;
 
 export const categoryFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Le nom de la categorie est requis'),
-  color: z
-    .string()
-    .trim()
-    .regex(/^#[0-9A-Fa-f]{6}$/, 'La couleur doit etre au format HEX (#RRGGBB)'),
+  name: z.string().trim().min(1, 'validation.categoryNameRequired'),
+  color: z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/, 'validation.colorRequired'),
 });
 
 export type CategoryFormValues = z.infer<typeof categoryFormSchema>;
 
 export const recipeIngredientFormSchema = z.object({
-  productId: z.string().min(1, 'Le produit est requis'),
-  productName: z.string().min(1, 'Le produit est requis'),
+  productId: z.string().min(1, 'validation.productRequired'),
+  productName: z.string().min(1, 'validation.productRequired'),
   quantity: z
     .string()
     .trim()
-    .min(1, 'La quantite est requise')
+    .min(1, 'validation.quantityRequired')
     .refine((value) => NON_NEGATIVE_NUMBER_PATTERN.test(value), {
-      message: 'Renseigne une quantite valide',
+      message: 'validation.quantityInvalid',
     })
     .refine((value) => parseDecimalInput(value) > 0, {
-      message: 'La quantite doit etre strictement positive',
+      message: 'validation.quantityPositive',
     }),
-  unitId: z.string().min(1, 'L unite est requise'),
-  unitLabel: z.string().min(1, 'L unite est requise'),
+  unitId: z.string().min(1, 'validation.unitRequired'),
+  unitLabel: z.string().min(1, 'validation.unitRequired'),
 });
 
 export const recipeFormSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, 'Le nom de la recette est requis')
-    .max(200, 'Le nom est trop long (max 200 caracteres)'),
-  ingredients: z
-    .array(recipeIngredientFormSchema)
-    .min(1, 'Ajoute au moins un ingredient'),
+    .min(1, 'validation.recipeNameRequired')
+    .max(200, 'validation.recipeNameTooLong'),
+  ingredients: z.array(recipeIngredientFormSchema).min(1, 'validation.ingredientsRequired'),
 });
 
 export type RecipeIngredientFormValues = z.infer<typeof recipeIngredientFormSchema>;
 export type RecipeFormValues = z.infer<typeof recipeFormSchema>;
-
-
