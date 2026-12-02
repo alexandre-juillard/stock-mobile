@@ -12,7 +12,7 @@ React Native Paper, sans étape de design intermédiaire.
 | Inscription | Email, mot de passe, prénom, nom | Créer le compte | Écran "Vérifiez vos emails" |
 | Vérification email en attente | Message + bouton renvoyer | Renvoyer l'email | (reste sur place) |
 | Mot de passe oublié | Champ email | Envoyer le lien | Connexion |
-| Réinitialisation mot de passe | Nouveau mot de passe (deep link email) | Valider | Connexion |
+| Réinitialisation mot de passe | Page servie par l API (lien de l email) | Valider | Retour à l app |
 | Confirmation liaison de compte | "Compte existant, lier avec Google ?" | Lier / Créer séparé | Accueil |
 
 ## 2. Navigation principale (tab bar)

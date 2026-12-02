@@ -28,10 +28,6 @@ export async function enqueuePendingLogoutRevoke(refreshToken: string): Promise<
   });
 }
 
-export async function clearPendingLogoutRevokes(): Promise<void> {
-  await queue.clear();
-}
-
 export async function getPendingLogoutRevokesCount(): Promise<number> {
   return queue.count();
 }

@@ -16,10 +16,6 @@ export async function enqueuePendingOAuth2LinkDecision(request: LinkDecisionRequ
   await queue.enqueue(request);
 }
 
-export async function clearPendingOAuth2LinkDecision(): Promise<void> {
-  await queue.clear();
-}
-
 export async function flushPendingOAuth2LinkDecision(
   sync: (request: LinkDecisionRequest) => Promise<LoginResponse>
 ): Promise<FlushResult> {
