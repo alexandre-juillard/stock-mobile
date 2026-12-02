@@ -1,14 +1,11 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { Platform } from 'react-native';
 
 import {
-  confirmEmail,
   forgotPassword,
   login,
   register,
   resolveOAuth2LinkDecision as resolveOAuth2LinkDecisionRequest,
-  resetPassword,
   resendConfirmation,
 } from '@/services/api/generated/authentification/authentification';
 import type {
@@ -17,7 +14,6 @@ import type {
   LoginRequest,
   LoginResponse,
   RegisterRequest,
-  ResetPasswordRequest,
   ResendConfirmationRequest,
   UserResponse,
 } from '@/services/api/generated/model';
@@ -138,15 +134,6 @@ export async function forgotPasswordWithEmail(request: ForgotPasswordRequest): P
   await forgotPassword(request);
 }
 
-/** Active le compte avec le jeton reçu dans l'email de confirmation (usage unique). */
-export async function confirmAccountWithToken(token: string): Promise<void> {
-  await confirmEmail({ token });
-}
-
-export async function resetPasswordWithToken(request: ResetPasswordRequest): Promise<void> {
-  await resetPassword(request);
-}
-
 export async function resolveOAuth2LinkDecisionWithTokens(
   request: LinkDecisionRequest
 ): Promise<LoginResponse> {
@@ -175,12 +162,6 @@ export async function loginWithGoogle(): Promise<OAuthExchangeResult> {
 
   const code = extractOAuthCodeFromCallback(authResult.url);
 
-  const exchangeResult = await exchangeOAuthCode(code);
-
-  if (Platform.OS === 'web') {
-    await WebBrowser.dismissAuthSession();
-  }
-
-  return exchangeResult;
+  return exchangeOAuthCode(code);
 }
 

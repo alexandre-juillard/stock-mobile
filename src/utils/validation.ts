@@ -42,18 +42,6 @@ export const forgotPasswordSchema = z.object({
 
 export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
 
-export const resetPasswordSchema = z
-  .object({
-    newPassword: newPasswordField,
-    confirmPassword: passwordConfirmationField,
-  })
-  .refine((data) => data.newPassword === data.confirmPassword, {
-    message: PASSWORD_MISMATCH_MESSAGE,
-    path: ['confirmPassword'],
-  });
-
-export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
-
 const NON_NEGATIVE_NUMBER_PATTERN = /^\d+(?:[.,]\d+)?$/;
 const POSITIVE_INTEGER_PATTERN = /^\d+$/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
