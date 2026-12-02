@@ -1,91 +1,130 @@
 # stock-mobile
 
-Application mobile Expo / React Native pour PantryFlow, connectee a `stock-api`.
+Application mobile **PantryFlow** (Android / iOS) : stock du garde-manger, dates d'expiration,
+recettes et liste de courses. Elle consomme l'API `stock-api`.
 
-## Prerequis
+## Stack
 
-- Node.js 22.13+ (branche 22), 24.3+ (branche 24), ou 26+
-- npm 10+
-- Expo Go compatible SDK 58 (device) ou emulateur Android/iOS
+Expo SDK 58 · React Native · Expo Router · React Native Paper · TanStack Query (cache persistant et
+file d'actions hors ligne) · react-hook-form + zod · i18next (français / anglais) · client API
+généré par Orval depuis l'OpenAPI de `stock-api`.
 
-## Configuration locale
+## Prérequis
 
-1. Copier le fichier d'environnement:
+- Node.js 22.13+ et npm 10+
+- `stock-api` lancée (voir son README)
+- Pour l'émulateur ou un APK local : Android Studio (SDK, émulateur) et un JDK 17 à 21
+
+## Configuration
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-2. Adapter `EXPO_PUBLIC_API_BASE_URL` dans `.env` selon ton contexte:
+`EXPO_PUBLIC_API_BASE_URL` : adresse de l'API vue depuis le téléphone.
 
-- `http://localhost:8080` depuis un navigateur desktop,
-- `http://10.0.2.2:8080` depuis emulateur Android,
-- IP LAN de ta machine depuis device physique.
+| Contexte | Valeur |
+|---|---|
+| Émulateur Android | `http://localhost:8080` (réécrit automatiquement en `10.0.2.2`) |
+| Téléphone sur le même Wi-Fi que le PC | `http://<IP LAN du PC>:8080` |
+| Connexion Google en développement | URL HTTPS d'un tunnel vers l'API (voir README de `stock-api`) |
 
-3. Redirection OAuth2 mobile (optionnelle) : voir « Connexion Google en developpement ».
+Sur Android 16+, au premier lancement, **autoriser l'accès aux appareils à proximité / au réseau
+local** : sans cette autorisation, l'application ne peut pas joindre une API hébergée sur le PC.
 
-## Commandes utiles
+## Installer et lancer
 
 ```powershell
 npm install
+```
+
+L'application utilise des modules natifs (notifications, sélecteur de date, stockage sécurisé) :
+elle se lance dans un **build de développement**, pas dans Expo Go.
+
+1. Installer le build de développement sur l'émulateur ou un téléphone branché en USB :
+
+```powershell
+npx expo run:android
+```
+
+2. Les fois suivantes, seul le serveur JavaScript est nécessaire :
+
+```powershell
 npm run start
+```
+
+Puis ouvrir PantryFlow sur l'appareil. Après une mise à jour du SDK ou des dépendances natives,
+refaire l'étape 1. Pour vider le cache de Metro : `npm run start -- --clear`.
+
+> Windows : la compilation native échoue si le chemin du projet est trop long (limite de 260
+> caractères, erreur `ninja: error: mkdir ... No such file or directory`). Cloner le projet dans un
+> dossier court (ex. `C:\dev\stock-mobile`) ou activer les chemins longs de Windows.
+
+## Builds EAS (APK et stores)
+
+Nécessite un compte expo.dev. Une seule fois :
+
+```powershell
+npx eas-cli login
+```
+
+```powershell
+npx eas-cli init
+```
+
+`eas init` ajoute le `projectId` dans `app.json` : il est indispensable aux notifications push.
+Pour Android, déposer ensuite la clé de compte de service Firebase (FCM V1) dans expo.dev
+(Credentials > Android > FCM V1 service account key).
+
+| Profil (`eas.json`) | Usage | Commande |
+|---|---|---|
+| `development` | APK de développement (se connecte à Metro) | `npx eas-cli build -p android --profile development` |
+| `preview` | APK autonome à installer sur un téléphone | `npx eas-cli build -p android --profile preview` |
+| `production` | Bundle pour le Play Store / l'App Store | `npx eas-cli build -p android --profile production` |
+
+Un APK `preview` embarque l'URL de l'API au moment du build : la renseigner dans `.env` avant.
+
+## Vérifications
+
+```powershell
 npm run typecheck
+```
+
+```powershell
 npm run lint
+```
+
+```powershell
 npm run check:contrast
 ```
 
-Apres une mise a jour du SDK Expo, arreter le serveur Metro existant et le
-relancer en vidant son cache:
+## Client API
+
+Le dossier `src/services/api/generated` est généré : ne pas le modifier à la main. Après un
+changement de l'API (lancée en local) :
 
 ```powershell
-npm run start -- --clear
-```
-
-Le SDK du projet et celui pris en charge par Expo Go doivent correspondre.
-
-## Liens des emails (activation du compte, nouveau mot de passe)
-
-`stock-api` construit ces liens avec `FRONTEND_BASE_URL` (par defaut `http://localhost:3000`) :
-`/confirm-account?token=...` et `/reset-password?token=...`. Ces deux ecrans existent dans
-l'app ; pour ouvrir les liens depuis le navigateur du PC, lancer la version web sur ce port :
-
-```powershell
-npm run web:mail-links
-```
-
-Sur le web, la session n'est conservee qu'en memoire : recharger la page deconnecte.
-
-## Connexion Google en developpement
-
-Google refuse les adresses IP privees (`192.168.x.x`) comme URL de redirection OAuth2
-(erreur `device_id and device_name are required for private IP`). En developpement,
-exposer l'API via un tunnel HTTPS public, par exemple avec Cloudflare :
-
-```powershell
-cloudflared tunnel --url http://localhost:8080
-```
-
-1. Dans `.env` de stock-mobile : `EXPO_PUBLIC_API_BASE_URL=https://<sous-domaine>.trycloudflare.com`.
-2. Dans Google Cloud Console (identifiants OAuth), ajouter l'URI de redirection autorisee
-   `https://<sous-domaine>.trycloudflare.com/api/auth/oauth2/callback`.
-3. Dans `stock-api`, le conteneur `api` doit recevoir ces deux variables (a ajouter dans
-   `environment:` de `docker-compose.yaml`, puis `docker compose up -d api`) :
-   - `SERVER_FORWARD_HEADERS_STRATEGY: framework` : Spring construit alors l'URL de callback
-     en `https://` a partir des en-tetes du tunnel ;
-   - `OAUTH2_MOBILE_REDIRECT_URI: exp://<IP LAN>:8081/--/oauth2/callback` avec Expo Go
-     (`stockshop://oauth2/callback` avec un build de l'app). Dans ce cas, retirer
-     `EXPO_PUBLIC_OAUTH_REDIRECT_URI` du `.env` de stock-mobile pour garder la valeur par defaut.
-
-L'URL `trycloudflare.com` change a chaque lancement du tunnel : reporter la nouvelle valeur
-aux etapes 1 et 2 (ou utiliser un tunnel nomme / un domaine fixe).
-
-## Generation du client API
-
-Le client est genere depuis l'OpenAPI de `stock-api` via Orval.
-
-```powershell
-$env:ORVAL_OPENAPI_URL="http://localhost:8080/v3/api-docs"
 npm run api:generate
 ```
 
-Sortie cible: `src/services/api/generated`.
+## Organisation
+
+| Dossier | Contenu |
+|---|---|
+| `src/app` | Écrans (routes Expo Router) : `(auth)` connexion/inscription, `(tabs)` stock, recettes, courses, profil |
+| `src/components/ui` | Composants réutilisables |
+| `src/i18n` | Traductions `fr` / `en` (langue du téléphone par défaut, choix dans le Profil) |
+| `src/services/api` | Client HTTP (jetons, renouvellement de session), requêtes générées |
+| `src/services/offline` | Files d'actions rejouées au retour du réseau |
+| `src/services/auth` | Session et stockage sécurisé des jetons |
+
+Les liens des emails (activation, nouveau mot de passe) ouvrent des pages servies par l'API, pas
+l'application.
+
+## Contribuer
+
+Convention de commit `[REF]type: message`, vérifiée par Husky et Commitlint :
+
+```powershell
+npm run commit
+```
