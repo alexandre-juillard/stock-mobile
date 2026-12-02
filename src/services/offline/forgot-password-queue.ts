@@ -16,10 +16,6 @@ export async function enqueuePendingForgotPassword(request: ForgotPasswordReques
   await queue.enqueue(request);
 }
 
-export async function clearPendingForgotPassword(): Promise<void> {
-  await queue.clear();
-}
-
 export async function flushPendingForgotPassword(
   sync: (request: ForgotPasswordRequest) => Promise<void>
 ): Promise<FlushResult> {

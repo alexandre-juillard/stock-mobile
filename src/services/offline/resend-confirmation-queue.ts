@@ -18,10 +18,6 @@ export async function enqueuePendingResendConfirmation(
   await queue.enqueue(request);
 }
 
-export async function clearPendingResendConfirmation(): Promise<void> {
-  await queue.clear();
-}
-
 export async function flushPendingResendConfirmation(
   sync: (request: ResendConfirmationRequest) => Promise<void>
 ): Promise<FlushResult> {

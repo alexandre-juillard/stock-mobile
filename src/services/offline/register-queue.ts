@@ -16,10 +16,6 @@ export async function enqueuePendingRegister(request: RegisterRequest): Promise<
   await queue.enqueue(request);
 }
 
-export async function clearPendingRegister(): Promise<void> {
-  await queue.clear();
-}
-
 export async function flushPendingRegister(
   sync: (request: RegisterRequest) => Promise<void>
 ): Promise<FlushResult> {
