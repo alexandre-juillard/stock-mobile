@@ -9,7 +9,7 @@ interface FlushResult {
 
 const queue = createSingleRequestQueue<LinkDecisionRequest>(
   'offline.auth.oauth2-link-decision.v1',
-  'Decision en attente de synchronisation'
+  'offline.linkDecisionPending'
 );
 
 export async function enqueuePendingOAuth2LinkDecision(request: LinkDecisionRequest): Promise<void> {

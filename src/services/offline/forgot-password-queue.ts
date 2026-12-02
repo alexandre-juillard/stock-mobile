@@ -9,7 +9,7 @@ interface FlushResult {
 
 const queue = createSingleRequestQueue<ForgotPasswordRequest>(
   'offline.auth.forgot-password.v1',
-  'Demande en attente de synchronisation'
+  'offline.forgotPasswordPending'
 );
 
 export async function enqueuePendingForgotPassword(request: ForgotPasswordRequest): Promise<void> {

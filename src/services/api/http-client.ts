@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+import i18n from '@/i18n';
 import { emitSessionRefreshed, emitUnauthorized } from '@/services/auth/auth-events';
 import {
   getAccessToken,
@@ -35,7 +36,7 @@ export class ApiClientError extends Error {
   details: ApiErrorPayload;
 
   constructor(payload: ApiErrorPayload, fallbackStatus: number, fallbackPath: string) {
-    super(payload.message ?? 'Une erreur API est survenue');
+    super(payload.message ?? i18n.t('errors.unexpected'));
     this.name = 'ApiClientError';
     this.status = payload.status ?? fallbackStatus;
     this.path = payload.path ?? fallbackPath;
@@ -304,6 +305,9 @@ async function sendRequest(
   if (accessToken) {
     headers.set('Authorization', 'Bearer ' + accessToken);
   }
+
+  // Messages d'erreur et emails de l'API dans la langue de l'application.
+  headers.set('Accept-Language', i18n.language);
 
   try {
     return await fetch(`${baseUrl}${normalizedPath}`, { ...init, headers });

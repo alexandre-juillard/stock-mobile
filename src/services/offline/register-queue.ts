@@ -9,7 +9,7 @@ interface FlushResult {
 
 const queue = createSingleRequestQueue<RegisterRequest>(
   'offline.auth.register.v1',
-  'Inscription en attente de synchronisation'
+  'offline.registerPending'
 );
 
 export async function enqueuePendingRegister(request: RegisterRequest): Promise<void> {

@@ -2,10 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { Button, Card, HelperText, Snackbar, Switch, Text, TextInput } from 'react-native-paper';
 
 import { MutedText } from '@/components/ui/muted-text';
+import i18n from '@/i18n';
 import { PendingSyncCard } from '@/components/ui/pending-sync-card';
 import { ScreenShell } from '@/components/ui/screen-shell';
 import { spacing } from '@/constants/theme';
@@ -37,8 +39,6 @@ import { notificationSettingsSchema } from '@/utils/validation';
 
 const PUSH_ENABLED_STORAGE_KEY = 'notifications.push.enabled.v1';
 const PUSH_TOKEN_STORAGE_KEY = 'notifications.push.token.v1';
-const EXPO_GO_ANDROID_PUSH_MESSAGE =
-  'Expo Go sur Android ne supporte pas les notifications push distantes. Utilise un development build.';
 
 type ExpoNotificationsModule = typeof import('expo-notifications');
 
@@ -58,7 +58,7 @@ async function getExpoNotificationsModule(): Promise<ExpoNotificationsModule> {
     return await notificationsModulePromise;
   } catch {
     notificationsModulePromise = null;
-    throw new Error(EXPO_GO_ANDROID_PUSH_MESSAGE);
+    throw new Error(i18n.t('notifications.expoGoUnsupported'));
   }
 }
 
@@ -125,23 +125,36 @@ async function requestDevicePushToken(): Promise<string> {
   }
 
   if (finalStatus !== 'granted') {
-    throw new Error('Autorise les notifications pour activer les alertes push.');
+    throw new Error(i18n.t('notifications.permissionDenied'));
   }
 
-  const devicePushToken = await notificationsModule.getDevicePushTokenAsync();
-  const rawToken = devicePushToken.data;
+  if (Platform.OS === 'android') {
+    await notificationsModule.setNotificationChannelAsync('default', {
+      name: i18n.t('notifications.channelName'),
+      importance: notificationsModule.AndroidImportance.DEFAULT,
+    });
+  }
 
-  const normalizedToken =
-    typeof rawToken === 'string' ? rawToken.trim() : JSON.stringify(rawToken).trim();
+  // Token Expo (ExponentPushToken[...]) : l'API envoie via le service push d'Expo, qui relaie
+  // vers FCM (Android) et APNs (iOS). Le projectId est ajouté à app.json par `eas init`.
+  const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas
+    ?.projectId;
+  if (!projectId) {
+    throw new Error(i18n.t('notifications.missingProjectId'));
+  }
+
+  const expoPushToken = await notificationsModule.getExpoPushTokenAsync({ projectId });
+  const normalizedToken = expoPushToken.data.trim();
 
   if (!normalizedToken) {
-    throw new Error('Impossible de recuperer un token push pour cet appareil.');
+    throw new Error(i18n.t('notifications.tokenUnavailable'));
   }
 
   return normalizedToken;
 }
 
 export default function NotificationSettingsScreen() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isOffline = useIsOffline();
   const styles = useStyles();
@@ -318,22 +331,25 @@ export default function NotificationSettingsScreen() {
 
       if (settingsResult.status === 'retry_later' && settingsResult.retryCount > 0) {
         syncMessages.push(
-          `${settingsResult.syncedCount} reglage(s) synchronise(s), ${settingsResult.retryCount} encore en attente.`
+          i18n.t('offline.partiallySynced', {
+            synced: settingsResult.syncedCount,
+            pending: settingsResult.retryCount,
+          })
         );
       } else if (settingsResult.status === 'failed' && settingsResult.failedCount > 0) {
-        syncMessages.push(`${settingsResult.failedCount} reglage(s) notifications ont echoue.`);
+        syncMessages.push(i18n.t('offline.failed', { count: settingsResult.failedCount }));
       } else if (settingsResult.status === 'synced' && settingsResult.syncedCount > 0) {
-        syncMessages.push(`${settingsResult.syncedCount} reglage(s) notifications synchronise(s).`);
+        syncMessages.push(i18n.t('offline.synced', { count: settingsResult.syncedCount }));
       }
 
       if (pushResult.status === 'retry_later' && pushResult.retryCount > 0) {
         syncMessages.push(
-          `${pushResult.syncedCount} action(s) push synchronisee(s), ${pushResult.retryCount} encore en attente.`
+          i18n.t('offline.partiallySynced', { synced: pushResult.syncedCount, pending: pushResult.retryCount })
         );
       } else if (pushResult.status === 'failed' && pushResult.failedCount > 0) {
-        syncMessages.push(`${pushResult.failedCount} action(s) push ont echoue.`);
+        syncMessages.push(i18n.t('offline.failed', { count: pushResult.failedCount }));
       } else if (pushResult.status === 'synced' && pushResult.syncedCount > 0) {
-        syncMessages.push(`${pushResult.syncedCount} action(s) push synchronisee(s).`);
+        syncMessages.push(i18n.t('offline.synced', { count: pushResult.syncedCount }));
       }
 
       if (syncMessages.length > 0) {
@@ -380,7 +396,7 @@ export default function NotificationSettingsScreen() {
     });
 
     if (!parsedSettings.success) {
-      setExpirationAlertDaysError(parsedSettings.error.issues[0]?.message ?? 'Valeur invalide');
+      setExpirationAlertDaysError(parsedSettings.error.issues[0]?.message ?? 'validation.positiveInteger');
       return;
     }
 
@@ -394,7 +410,7 @@ export default function NotificationSettingsScreen() {
     if (isOffline) {
       await enqueuePendingNotificationSettingsMutation(payload);
       await refreshPendingSettingsMutationsCount();
-      setSnackbarMessage('Delai d alerte enregistre hors ligne.');
+      setSnackbarMessage(i18n.t('offline.savedOffline'));
       return;
     }
 
@@ -403,12 +419,12 @@ export default function NotificationSettingsScreen() {
     try {
       await updateSettings(payload);
       await invalidateProfileQueries(queryClient);
-      setSnackbarMessage('Delai d alerte mis a jour.');
+      setSnackbarMessage(i18n.t('notifications.alertDaysSaved'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
         await enqueuePendingNotificationSettingsMutation(payload);
         await refreshPendingSettingsMutationsCount();
-        setSnackbarMessage('Reseau instable: reglage place en file hors ligne.');
+        setSnackbarMessage(i18n.t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -427,18 +443,18 @@ export default function NotificationSettingsScreen() {
 
   const handleEnablePush = useCallback(async () => {
     if (!isNativePushPlatform) {
-      setSnackbarMessage('Les notifications push ne sont pas disponibles sur cette plateforme.');
+      setSnackbarMessage(i18n.t('notifications.unsupported'));
       return;
     }
 
     if (isExpoGoAndroid) {
-      setSnackbarMessage(EXPO_GO_ANDROID_PUSH_MESSAGE);
+      setSnackbarMessage(i18n.t('notifications.expoGoUnsupported'));
       return;
     }
 
     const platform = resolvePushPlatform();
     if (!platform) {
-      setSnackbarMessage('Plateforme push non supportee.');
+      setSnackbarMessage(i18n.t('notifications.unsupported'));
       return;
     }
 
@@ -453,18 +469,18 @@ export default function NotificationSettingsScreen() {
     };
 
     if (isOffline) {
-      await enqueuePushAction(actionInput, 'Activation push enregistree hors ligne.');
-      await persistPushEnabledState(token, 'Activation push enregistree hors ligne.');
+      await enqueuePushAction(actionInput, i18n.t('offline.savedOffline'));
+      await persistPushEnabledState(token, i18n.t('offline.savedOffline'));
       return;
     }
 
     try {
       await registerToken(actionInput.payload);
-      await persistPushEnabledState(token, 'Notifications push activees.');
+      await persistPushEnabledState(token, i18n.t('notifications.pushEnabledMessage'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueuePushAction(actionInput, 'Reseau instable: activation push placee en file hors ligne.');
-        await persistPushEnabledState(token, 'Reseau instable: activation push placee en file hors ligne.');
+        await enqueuePushAction(actionInput, i18n.t('offline.savedAfterNetworkError'));
+        await persistPushEnabledState(token, i18n.t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -476,7 +492,7 @@ export default function NotificationSettingsScreen() {
     const currentToken = registeredPushToken?.trim() ?? '';
 
     if (!currentToken) {
-      await persistPushDisabledState('Notifications push desactivees.');
+      await persistPushDisabledState(i18n.t('notifications.pushDisabledMessage'));
       return;
     }
 
@@ -488,23 +504,23 @@ export default function NotificationSettingsScreen() {
     };
 
     if (isOffline) {
-      await enqueuePushAction(actionInput, 'Desactivation push enregistree hors ligne.');
-      await persistPushDisabledState('Desactivation push enregistree hors ligne.');
+      await enqueuePushAction(actionInput, i18n.t('offline.savedOffline'));
+      await persistPushDisabledState(i18n.t('offline.savedOffline'));
       return;
     }
 
     try {
       await unregisterToken(currentToken);
-      await persistPushDisabledState('Notifications push desactivees.');
+      await persistPushDisabledState(i18n.t('notifications.pushDisabledMessage'));
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 404) {
-        await persistPushDisabledState('Notifications push deja desactivees sur le serveur.');
+        await persistPushDisabledState(i18n.t('notifications.pushDisabledMessage'));
         return;
       }
 
       if (shouldQueueAfterError(error)) {
-        await enqueuePushAction(actionInput, 'Reseau instable: desactivation push placee en file hors ligne.');
-        await persistPushDisabledState('Reseau instable: desactivation push placee en file hors ligne.');
+        await enqueuePushAction(actionInput, i18n.t('offline.savedAfterNetworkError'));
+        await persistPushDisabledState(i18n.t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -537,19 +553,18 @@ export default function NotificationSettingsScreen() {
   );
 
   return (
-    <ScreenShell title="Notifications" subtitle="Regle les alertes d expiration et l opt-in push.">
+    <ScreenShell title={t('notifications.title')}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void handleRefresh()} />}>
-        {isOffline ? <MutedText>Tu es hors ligne: les preferences seront synchronisees plus tard.</MutedText> : null}
+        {isOffline ? <MutedText>{t('common.offlineChangesHint')}</MutedText> : null}
 
         {hasPendingActions ? (
           <PendingSyncCard
             messages={[
-              pendingSettingsMutationsCount > 0 &&
-                `${pendingSettingsMutationsCount} reglage(s) notifications en attente.`,
-              pendingPushTokenActionsCount > 0 && `${pendingPushTokenActionsCount} action(s) push en attente.`,
+              pendingSettingsMutationsCount + pendingPushTokenActionsCount > 0 &&
+                t('offline.pendingCount', { count: pendingSettingsMutationsCount + pendingPushTokenActionsCount }),
             ]}
             canSync={!isOffline}
             onSync={() => void handleSyncQueues()}
@@ -563,7 +578,7 @@ export default function NotificationSettingsScreen() {
             <Card.Content style={styles.errorCardContent}>
               <Text style={styles.errorText}>{mapErrorToUi(profileQuery.error).message}</Text>
               <Button mode="outlined" onPress={() => void handleRefresh()} disabled={isBusy}>
-                Reessayer
+                {t('common.retry')}
               </Button>
             </Card.Content>
           </Card>
@@ -571,14 +586,12 @@ export default function NotificationSettingsScreen() {
 
         <Card mode="outlined">
           <Card.Content style={styles.sectionContent}>
-            <Text variant="titleMedium">Alerte expiration</Text>
-            <MutedText>
-              Nombre de jours avant la date d expiration pour afficher une alerte.
-            </MutedText>
+            <Text variant="titleMedium">{t('notifications.alertTitle')}</Text>
+            <MutedText>{t('notifications.alertDescription')}</MutedText>
 
             <TextInput
               mode="outlined"
-              label="Delai (jours)"
+              label={t('notifications.alertDays')}
               keyboardType="number-pad"
               value={expirationAlertDaysValue}
               onChangeText={(value) => {
@@ -589,7 +602,7 @@ export default function NotificationSettingsScreen() {
               disabled={isBusy}
             />
             <HelperText type="error" visible={Boolean(expirationAlertDaysError)}>
-              {expirationAlertDaysError}
+              {expirationAlertDaysError ? t(expirationAlertDaysError) : null}
             </HelperText>
 
             <Button
@@ -597,21 +610,19 @@ export default function NotificationSettingsScreen() {
               onPress={() => void handleSaveExpirationAlertDays()}
               loading={isSavingSettings}
               disabled={isBusy}>
-              Enregistrer le delai
+              {t('common.save')}
             </Button>
           </Card.Content>
         </Card>
 
         <Card mode="outlined">
           <Card.Content style={styles.sectionContent}>
-            <Text variant="titleMedium">Notifications push</Text>
+            <Text variant="titleMedium">{t('notifications.pushTitle')}</Text>
             <View style={styles.pushRow}>
               <View style={styles.pushTextBlock}>
-                <Text>{isPushEnabled ? 'Activees' : 'Desactivees'}</Text>
+                <Text>{isPushEnabled ? t('notifications.enabled') : t('notifications.disabled')}</Text>
                 <MutedText>
-                  {isPushEnabled
-                    ? 'Ton appareil recevra les alertes d expiration.'
-                    : 'Active les notifications pour etre alerte avant expiration.'}
+                  {isPushEnabled ? t('notifications.enabledHint') : t('notifications.disabledHint')}
                 </MutedText>
               </View>
 
@@ -622,14 +633,9 @@ export default function NotificationSettingsScreen() {
               />
             </View>
 
-            <MutedText>
-              {registeredPushToken ? 'Token appareil enregistre.' : 'Aucun token appareil enregistre.'}
-            </MutedText>
             {!isPushRuntimeSupported ? (
               <MutedText>
-                {isExpoGoAndroid
-                  ? EXPO_GO_ANDROID_PUSH_MESSAGE
-                  : 'Les push ne sont pas disponibles sur cette plateforme.'}
+                {isExpoGoAndroid ? t('notifications.expoGoUnsupported') : t('notifications.unsupported')}
               </MutedText>
             ) : null}
           </Card.Content>

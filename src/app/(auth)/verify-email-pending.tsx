@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { Button, HelperText, Snackbar, Text } from 'react-native-paper';
 
@@ -27,6 +28,7 @@ const COOLDOWN_SECONDS = 30;
 
 export default function VerifyEmailPendingScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const params = useLocalSearchParams<{
     pending?: string | string[];
     email?: string | string[];
@@ -52,11 +54,11 @@ export default function VerifyEmailPendingScreen() {
 
   const resendLabel = useMemo(() => {
     if (cooldownRemaining <= 0) {
-      return 'Renvoyer l email';
+      return t('auth.verify.resend');
     }
 
-    return `Renvoyer dans ${cooldownRemaining}s`;
-  }, [cooldownRemaining]);
+    return t('auth.verify.resendIn', { seconds: cooldownRemaining });
+  }, [cooldownRemaining, t]);
 
   useEffect(() => {
     if (cooldownRemaining <= 0) {
@@ -90,7 +92,7 @@ export default function VerifyEmailPendingScreen() {
 
       if (result.status === 'synced') {
         setCooldownRemaining(COOLDOWN_SECONDS);
-        setSnackbarMessage('Email de confirmation renvoye');
+        setSnackbarMessage(t('auth.verify.resent'));
       }
 
       if (result.status === 'failed' && result.message) {
@@ -103,7 +105,7 @@ export default function VerifyEmailPendingScreen() {
     return () => {
       isCancelled = true;
     };
-  }, [isOffline, resendMutation.isPending]);
+  }, [isOffline, resendMutation.isPending, t]);
 
   const onResend = handleSubmit(async (values) => {
     if (cooldownRemaining > 0) {
@@ -113,14 +115,14 @@ export default function VerifyEmailPendingScreen() {
     if (isOffline) {
       await enqueuePendingResendConfirmation(values);
       setCooldownRemaining(COOLDOWN_SECONDS);
-      setSnackbarMessage('Renvoi en attente de connexion');
+      setSnackbarMessage(t('auth.verify.queued'));
       return;
     }
 
     try {
       await resendMutation.mutateAsync(values);
       setCooldownRemaining(COOLDOWN_SECONDS);
-      setSnackbarMessage('Email de confirmation renvoye');
+      setSnackbarMessage(t('auth.verify.resent'));
     } catch (error) {
       setSnackbarMessage(mapErrorToUi(error).message);
     }
@@ -128,8 +130,8 @@ export default function VerifyEmailPendingScreen() {
 
   return (
     <ScreenShell
-      title="Verification email"
-      subtitle="Ton compte est presque pret."
+      title={t('auth.verify.title')}
+      subtitle={t('auth.verify.subtitle')}
       scrollable
       overlay={
         <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4000}>
@@ -137,27 +139,25 @@ export default function VerifyEmailPendingScreen() {
         </Snackbar>
       }>
       {isPendingSync ? (
-        <Text>
-          Inscription en attente de synchronisation. Des que la connexion revient, le compte sera cree et un
-          email de confirmation sera envoye{initialEmail ? ` a ${initialEmail}` : ''}.
-        </Text>
+        <Text>{t('auth.verify.pendingSync', { email: initialEmail })}</Text>
       ) : initialEmail ? (
         <Text>
-          Un email de confirmation a ete envoye a <Text style={styles.email}>{initialEmail}</Text>. Clique sur le
-          lien qu&apos;il contient pour activer ton compte.
+          {t('auth.verify.sentBefore')}
+          <Text style={styles.email}>{initialEmail}</Text>
+          {t('auth.verify.sentAfter')}
         </Text>
       ) : (
-        <Text>Saisis ton adresse email pour recevoir un nouveau lien d&apos;activation de ton compte.</Text>
+        <Text>{t('auth.verify.enterEmail')}</Text>
       )}
 
-      <MutedText>Tu n&apos;as rien recu ? Verifie tes courriers indesirables ou renvoie l&apos;email.</MutedText>
+      <MutedText>{t('auth.verify.nothingReceived')}</MutedText>
 
       <Controller
         control={control}
         name="email"
         render={({ field: { value, onBlur, onChange } }) => (
           <FormTextField
-            label="Email"
+            label={t('auth.email')}
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
@@ -169,10 +169,10 @@ export default function VerifyEmailPendingScreen() {
         )}
       />
       <HelperText type="error" visible={Boolean(formState.errors.email)}>
-        {formState.errors.email?.message}
+        {formState.errors.email?.message ? t(formState.errors.email.message) : null}
       </HelperText>
 
-      {isOffline ? <MutedText>Tu es hors ligne. Le renvoi sera synchronise automatiquement.</MutedText> : null}
+      {isOffline ? <MutedText>{t('auth.verify.offlineHint')}</MutedText> : null}
 
       <Button
         mode="contained"
@@ -183,7 +183,7 @@ export default function VerifyEmailPendingScreen() {
       </Button>
 
       <Button mode="outlined" icon="arrow-left" onPress={() => router.replace(REGISTER_ROUTE)}>
-        Retour inscription
+        {t('auth.verify.backToRegister')}
       </Button>
     </ScreenShell>
   );

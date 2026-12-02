@@ -4,9 +4,11 @@ import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { Image, ScrollView, View } from 'react-native';
 import { ActivityIndicator, Button, Card, Chip, HelperText, Snackbar, Text, TextInput } from 'react-native-paper';
 
+import { DateField } from '@/components/ui/date-field';
 import { MutedText } from '@/components/ui/muted-text';
 import { PendingSyncCard } from '@/components/ui/pending-sync-card';
 import { ScreenShell } from '@/components/ui/screen-shell';
@@ -161,6 +163,7 @@ function applyOptimisticEditUpdate(queryClient: QueryClient, payload: Optimistic
 
 export default function StockItemFormScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isOffline = useIsOffline();
   const styles = useStyles();
@@ -202,8 +205,14 @@ export default function StockItemFormScreen() {
     queryFn: getPendingStockFormSubmissionsCount,
   });
 
+  const defaultCategoryId = categoriesQuery.data?.data.find((category) => category.isDefault)?.id ?? '';
+
   const initialFormValues = useMemo<StockFormValues>(() => {
-    if (!isEditing || !stockItem) {
+    if (!isEditing) {
+      return { ...DEFAULT_FORM_VALUES, categoryId: defaultCategoryId };
+    }
+
+    if (!stockItem) {
       return DEFAULT_FORM_VALUES;
     }
 
@@ -222,7 +231,7 @@ export default function StockItemFormScreen() {
           : '',
       expirationDate: toDateInputValue(stockItem.expirationDate),
     };
-  }, [isEditing, productQuery.data, stockItem]);
+  }, [defaultCategoryId, isEditing, productQuery.data, stockItem]);
 
   const { control, handleSubmit, formState, setValue, setError, clearErrors } =
     useForm<StockFormValues>({
@@ -303,7 +312,7 @@ export default function StockItemFormScreen() {
 
         const createdProductId = createdProduct.data.id;
         if (!createdProductId) {
-          throw new Error('Identifiant produit manquant apres creation');
+          throw new Error(t('errors.unexpected'));
         }
 
         await createStockItemMutation.mutateAsync({
@@ -341,12 +350,14 @@ export default function StockItemFormScreen() {
         },
       });
 
-      await updateExpirationMutation.mutateAsync({
-        id: submission.stockItemId,
-        data: {
-          expirationDate: submission.expirationDate,
-        },
-      });
+      if (submission.expirationChanged !== false) {
+        await updateExpirationMutation.mutateAsync({
+          id: submission.stockItemId,
+          data: {
+            expirationDate: submission.expirationDate,
+          },
+        });
+      }
 
       await uploadProductPhotoIfNeeded(submission.productId, submission.photo);
     },
@@ -358,6 +369,7 @@ export default function StockItemFormScreen() {
       updateThresholdMutation,
       updateExpirationMutation,
       uploadProductPhotoIfNeeded,
+      t,
     ]
   );
 
@@ -380,17 +392,17 @@ export default function StockItemFormScreen() {
       await refreshPendingSubmissionsCount();
 
       if (result.status === 'synced' && result.syncedCount > 0) {
-        setSnackbarMessage(`${result.syncedCount} operation(s) en attente ont ete synchronisees.`);
+        setSnackbarMessage(t('offline.synced', { count: result.syncedCount }));
       }
 
       if (result.status === 'retry_later' && result.retryCount > 0) {
         setSnackbarMessage(
-          `${result.syncedCount} operation(s) synchronisee(s), ${result.retryCount} encore en attente.`
+          t('offline.partiallySynced', { synced: result.syncedCount, pending: result.retryCount })
         );
       }
 
       if (result.status === 'failed' && result.failedCount > 0) {
-        setSnackbarMessage(`${result.failedCount} operation(s) n'ont pas pu etre rejouees.`);
+        setSnackbarMessage(t('offline.failed', { count: result.failedCount }));
       }
     } finally {
       setIsSyncingQueue(false);
@@ -401,6 +413,7 @@ export default function StockItemFormScreen() {
     isSyncingQueue,
     queryClient,
     refreshPendingSubmissionsCount,
+    t,
   ]);
 
   const handlePickPhoto = useCallback(async () => {
@@ -410,7 +423,7 @@ export default function StockItemFormScreen() {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permissionResult.granted) {
-        setSnackbarMessage('Autorise l acces a la galerie pour ajouter une photo.');
+        setSnackbarMessage(t('stock.form.galleryPermission'));
         return;
       }
 
@@ -430,7 +443,7 @@ export default function StockItemFormScreen() {
     } finally {
       setIsPickingPhoto(false);
     }
-  }, []);
+  }, [t]);
 
   const handleRetryLoading = useCallback(() => {
     categoriesQuery.refetch();
@@ -453,7 +466,7 @@ export default function StockItemFormScreen() {
     if (!isEditing && !quantityTypeId) {
       setError('quantityTypeId', {
         type: 'manual',
-        message: 'Le type de quantite est requis',
+        message: 'validation.quantityTypeRequired',
       });
       return;
     }
@@ -461,13 +474,13 @@ export default function StockItemFormScreen() {
     if (!isEditing && !baseUnitId) {
       setError('baseUnitId', {
         type: 'manual',
-        message: 'L unite de base est requise',
+        message: 'validation.baseUnitRequired',
       });
       return;
     }
 
     if (isEditing && (!stockItemId || !productId)) {
-      setSnackbarMessage('Impossible de modifier ce produit: identifiant manquant.');
+      setSnackbarMessage(t('stock.detail.missingId'));
       return;
     }
 
@@ -482,6 +495,7 @@ export default function StockItemFormScreen() {
           lowThreshold,
           expirationDate,
           photo: selectedPhoto ?? undefined,
+          expirationChanged: expirationDate !== normalizeOptionalDateInput(initialFormValues.expirationDate),
           quantityTypeId: quantityTypeId || undefined,
           baseUnitId: baseUnitId || undefined,
         }
@@ -554,14 +568,14 @@ export default function StockItemFormScreen() {
   const quantityUnits = unitsQuery.data?.data ?? [];
 
   const quantityTypeLabel =
-    productQuery.data?.data.quantityType?.label ?? productQuery.data?.data.quantityType?.code ?? 'Non defini';
+    productQuery.data?.data.quantityType?.label ?? productQuery.data?.data.quantityType?.code ?? '';
 
   const baseUnitLabel =
     productQuery.data?.data.baseUnit?.label ??
     productQuery.data?.data.baseUnit?.code ??
     stockItem?.product?.baseUnit?.label ??
     stockItem?.product?.baseUnit?.code ??
-    'Non definie';
+    '';
 
   const isLoadingData =
     categoriesQuery.isLoading ||
@@ -577,10 +591,10 @@ export default function StockItemFormScreen() {
 
   if (isEditing && !stockItemId) {
     return (
-      <ScreenShell title="Modifier le produit">
-        <StateMessage tone="error" icon="alert-circle-outline" message="Identifiant du produit manquant.">
+      <ScreenShell title={t('stock.form.editTitle')}>
+        <StateMessage tone="error" icon="alert-circle-outline" message={t('stock.detail.missingId')}>
           <Button mode="outlined" onPress={() => router.dismissTo(STOCK_ROUTE)}>
-            Retour au stock
+            {t('stock.backToStock')}
           </Button>
         </StateMessage>
       </ScreenShell>
@@ -589,29 +603,21 @@ export default function StockItemFormScreen() {
 
   return (
     <ScreenShell
-      title={isEditing ? 'Modifier le produit' : 'Ajouter un produit'}
-      subtitle={
-        isEditing
-          ? 'Mets a jour ton produit et son stock, meme sans connexion.'
-          : 'Cree un produit puis ajoute-le a ton stock.'
-      }>
-      {isOffline ? (
-        <MutedText>Tu es hors ligne: l enregistrement sera place en file et synchronise plus tard.</MutedText>
-      ) : null}
+      title={isEditing ? t('stock.form.editTitle') : t('stock.form.createTitle')}>
+      {isOffline ? <MutedText>{t('common.offlineChangesHint')}</MutedText> : null}
 
       {pendingSubmissionsCount > 0 ? (
         <PendingSyncCard
-          messages={[`${pendingSubmissionsCount} operation(s) formulaire en attente de synchronisation.`]}
+          messages={[t('offline.pendingCount', { count: pendingSubmissionsCount })]}
           canSync={!isOffline}
           onSync={() => void handleFlushPendingSubmissions()}
           isSyncing={isSyncingQueue}
           disabled={isSubmitting}
-          syncLabel="Synchroniser maintenant"
         />
       ) : null}
 
       {isLoadingData ? (
-        <StateMessage message="Chargement du formulaire...">
+        <StateMessage message={t('common.loading')}>
           <ActivityIndicator size="small" />
         </StateMessage>
       ) : hasLoadingError ? (
@@ -624,22 +630,22 @@ export default function StockItemFormScreen() {
             ).message
           }>
           <Button mode="outlined" onPress={handleRetryLoading}>
-            Reessayer
+            {t('common.retry')}
           </Button>
         </StateMessage>
       ) : isEditing && !stockItem ? (
-        <StateMessage tone="error" icon="alert-circle-outline" message="Ce produit n'est plus disponible dans ton stock.">
+        <StateMessage tone="error" icon="alert-circle-outline" message={t('stock.detail.notFound')}>
           <Button mode="outlined" onPress={() => router.dismissTo(STOCK_ROUTE)}>
-            Retour au stock
+            {t('stock.backToStock')}
           </Button>
         </StateMessage>
       ) : isEditing && !productId ? (
         <StateMessage
           tone="error"
           icon="alert-circle-outline"
-          message="Impossible de modifier ce produit: identifiant introuvable.">
+          message={t('stock.detail.missingId')}>
           <Button mode="outlined" onPress={() => router.dismissTo(STOCK_ROUTE)}>
-            Retour au stock
+            {t('stock.backToStock')}
           </Button>
         </StateMessage>
       ) : (
@@ -652,7 +658,7 @@ export default function StockItemFormScreen() {
                 render={({ field: { value, onBlur, onChange } }) => (
                   <TextInput
                     mode="outlined"
-                    label="Nom du produit"
+                    label={t('stock.form.productName')}
                     value={value}
                     onBlur={onBlur}
                     onChangeText={onChange}
@@ -661,10 +667,10 @@ export default function StockItemFormScreen() {
                 )}
               />
               <HelperText type="error" visible={Boolean(formState.errors.productName)}>
-                {formState.errors.productName?.message}
+                {formState.errors.productName?.message ? t(formState.errors.productName.message) : null}
               </HelperText>
 
-              <Text variant="labelLarge">Categorie</Text>
+              <Text variant="labelLarge">{t('stock.category')}</Text>
               <View style={styles.chipsContainer}>
                 {categories.map((category) => {
                   if (!category.id) {
@@ -678,6 +684,9 @@ export default function StockItemFormScreen() {
                       key={category.id}
                       selected={isSelected}
                       mode={isSelected ? 'flat' : 'outlined'}
+                      icon={() => (
+                        <View style={[styles.categoryDot, { backgroundColor: category.color }]} />
+                      )}
                       onPress={() => {
                         setValue('categoryId', category.id!, {
                           shouldDirty: true,
@@ -691,20 +700,20 @@ export default function StockItemFormScreen() {
                 })}
               </View>
               <HelperText type="error" visible={Boolean(formState.errors.categoryId)}>
-                {formState.errors.categoryId?.message}
+                {formState.errors.categoryId?.message ? t(formState.errors.categoryId.message) : null}
               </HelperText>
 
               {isEditing ? (
                 <>
-                  <TextInput mode="outlined" label="Type de quantite" value={quantityTypeLabel} disabled />
-                  <TextInput mode="outlined" label="Unite de base" value={baseUnitLabel} disabled />
+                  <TextInput mode="outlined" label={t('stock.form.quantityType')} value={quantityTypeLabel} disabled />
+                  <TextInput mode="outlined" label={t('stock.form.baseUnit')} value={baseUnitLabel} disabled />
                   <HelperText type="info" visible>
-                    Le type de quantite et l unite sont fixes a la creation du produit.
+                    {t('stock.form.unitLocked')}
                   </HelperText>
                 </>
               ) : (
                 <>
-                  <Text variant="labelLarge">Type de quantite</Text>
+                  <Text variant="labelLarge">{t('stock.form.quantityType')}</Text>
                   <View style={styles.chipsContainer}>
                     {quantityTypes.map((type) => {
                       if (!type.id) {
@@ -735,10 +744,10 @@ export default function StockItemFormScreen() {
                     })}
                   </View>
                   <HelperText type="error" visible={Boolean(formState.errors.quantityTypeId)}>
-                    {formState.errors.quantityTypeId?.message}
+                    {formState.errors.quantityTypeId?.message ? t(formState.errors.quantityTypeId.message) : null}
                   </HelperText>
 
-                  <Text variant="labelLarge">Unite de base</Text>
+                  <Text variant="labelLarge">{t('stock.form.baseUnit')}</Text>
                   {selectedQuantityTypeId ? (
                     <View style={styles.chipsContainer}>
                       {quantityUnits.map((unit) => {
@@ -766,10 +775,10 @@ export default function StockItemFormScreen() {
                       })}
                     </View>
                   ) : (
-                    <MutedText>Choisis un type de quantite pour afficher les unites.</MutedText>
+                    <MutedText>{t('stock.form.chooseTypeFirst')}</MutedText>
                   )}
                   <HelperText type="error" visible={Boolean(formState.errors.baseUnitId)}>
-                    {formState.errors.baseUnitId?.message}
+                    {formState.errors.baseUnitId?.message ? t(formState.errors.baseUnitId.message) : null}
                   </HelperText>
                 </>
               )}
@@ -780,7 +789,7 @@ export default function StockItemFormScreen() {
                 render={({ field: { value, onBlur, onChange } }) => (
                   <TextInput
                     mode="outlined"
-                    label="Quantite"
+                    label={t('stock.quantity')}
                     value={value}
                     onBlur={onBlur}
                     onChangeText={onChange}
@@ -790,7 +799,7 @@ export default function StockItemFormScreen() {
                 )}
               />
               <HelperText type="error" visible={Boolean(formState.errors.quantity)}>
-                {formState.errors.quantity?.message}
+                {formState.errors.quantity?.message ? t(formState.errors.quantity.message) : null}
               </HelperText>
 
               <Controller
@@ -799,7 +808,7 @@ export default function StockItemFormScreen() {
                 render={({ field: { value, onBlur, onChange } }) => (
                   <TextInput
                     mode="outlined"
-                    label="Seuil bas (optionnel)"
+                    label={t('stock.form.lowThresholdOptional')}
                     value={value ?? ''}
                     onBlur={onBlur}
                     onChangeText={onChange}
@@ -809,36 +818,33 @@ export default function StockItemFormScreen() {
                 )}
               />
               <HelperText type="error" visible={Boolean(formState.errors.lowThreshold)}>
-                {formState.errors.lowThreshold?.message}
+                {formState.errors.lowThreshold?.message ? t(formState.errors.lowThreshold.message) : null}
               </HelperText>
 
               <Controller
                 control={control}
                 name="expirationDate"
-                render={({ field: { value, onBlur, onChange } }) => (
-                  <TextInput
-                    mode="outlined"
-                    label="Date d expiration (optionnel)"
-                    placeholder="AAAA-MM-JJ"
+                render={({ field: { value, onChange } }) => (
+                  <DateField
+                    label={t('stock.form.expirationOptional')}
                     value={value ?? ''}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
+                    onChange={onChange}
                     error={Boolean(formState.errors.expirationDate)}
                   />
                 )}
               />
               <HelperText type="error" visible={Boolean(formState.errors.expirationDate)}>
-                {formState.errors.expirationDate?.message}
+                {formState.errors.expirationDate?.message ? t(formState.errors.expirationDate.message) : null}
               </HelperText>
 
               <Card mode="outlined" style={styles.photoCard}>
                 <Card.Content style={styles.photoContent}>
-                  <Text variant="labelLarge">Photo (optionnel)</Text>
+                  <Text variant="labelLarge">{t('stock.form.photoOptional')}</Text>
 
                   {selectedPhoto?.uri ? (
                     <Image source={{ uri: selectedPhoto.uri }} style={styles.photoPreview} resizeMode="cover" />
                   ) : (
-                    <MutedText>Aucune photo selectionnee.</MutedText>
+                    <MutedText>{t('stock.form.noPhotoSelected')}</MutedText>
                   )}
 
                   <View style={styles.photoButtonsRow}>
@@ -848,11 +854,11 @@ export default function StockItemFormScreen() {
                       onPress={() => void handlePickPhoto()}
                       loading={isPickingPhoto}
                       disabled={isSubmitting}>
-                      Choisir une photo
+                      {t('stock.form.choosePhoto')}
                     </Button>
                     {selectedPhoto?.uri ? (
                       <Button mode="text" onPress={() => setSelectedPhoto(null)} disabled={isSubmitting}>
-                        Retirer
+                        {t('stock.form.removePhoto')}
                       </Button>
                     ) : null}
                   </View>
@@ -864,14 +870,14 @@ export default function StockItemFormScreen() {
                 onPress={() => void handleSubmitForm()}
                 loading={isSubmitting}
                 disabled={isSubmitting}>
-                {isEditing ? 'Enregistrer les modifications' : 'Ajouter au stock'}
+                {isEditing ? t('stock.form.saveChanges') : t('stock.form.addToStock')}
               </Button>
 
               <Button
                 mode="text"
                 onPress={() => router.dismissTo(STOCK_ROUTE)}
                 disabled={isSubmitting}>
-                Annuler
+                {t('common.cancel')}
               </Button>
             </Card.Content>
           </Card>
@@ -899,6 +905,11 @@ const useStyles = makeStyles(({ colors }) => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  categoryDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
   },
   photoCard: {
     borderRadius: radius.card,

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { Card, Chip, FAB, Searchbar, Text } from 'react-native-paper';
 
@@ -34,8 +35,8 @@ interface RecipeListItem {
   feasibility: RecipeFeasibilityInfo;
 }
 
-function formatCreatedAtLabel(value: string | undefined): string {
-  return (value ? formatDate(value) : null) ?? 'Date de creation indisponible';
+function formatCreatedAtLabel(value: string | undefined): string | null {
+  return value ? formatDate(value) : null;
 }
 
 function isIngredientSatisfied(
@@ -96,6 +97,7 @@ function computeRecipeFeasibility(
 
 export default function RecipesListScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const isOffline = useIsOffline();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -194,7 +196,7 @@ export default function RecipesListScreen() {
           <Card.Content style={styles.recipeCardContent}>
             <View style={styles.recipeHeader}>
               <Text variant="titleMedium" style={styles.recipeName}>
-                {item.recipe.name ?? 'Recette sans nom'}
+                {item.recipe.name ?? ''}
               </Text>
               <RecipeFeasibilityBadge
                 status={item.feasibility.status}
@@ -203,14 +205,18 @@ export default function RecipesListScreen() {
             </View>
 
             <View style={styles.recipeMetaRow}>
-              <MutedText>{item.recipe.ingredientCount ?? 0} ingredient(s)</MutedText>
-              <MutedText>Creee le {formatCreatedAtLabel(item.recipe.createdAt)}</MutedText>
+              <MutedText>{t('recipes.ingredientCount', { count: item.recipe.ingredientCount ?? 0 })}</MutedText>
+              {formatCreatedAtLabel(item.recipe.createdAt) ? (
+                <MutedText>
+                  {t('recipes.createdOn', { date: formatCreatedAtLabel(item.recipe.createdAt) })}
+                </MutedText>
+              ) : null}
             </View>
           </Card.Content>
         </Card>
       );
     },
-    [router]
+    [router, t]
   );
 
   const isInitialLoading =
@@ -222,11 +228,11 @@ export default function RecipesListScreen() {
   const hasDetailsError = recipeDetailsQuery.isError;
 
   return (
-    <ScreenShell title="Recettes" subtitle="Retrouve tes recettes et vois celles realisables avec ton stock.">
-      {isOffline ? <MutedText>Tu es hors ligne: affichage du dernier etat synchronise.</MutedText> : null}
+    <ScreenShell title={t('recipes.list.title')} subtitle={t('recipes.list.subtitle')}>
+      {isOffline ? <MutedText>{t('common.offlineCachedHint')}</MutedText> : null}
 
       <Searchbar
-        placeholder="Rechercher une recette"
+        placeholder={t('recipes.list.search')}
         value={searchQuery}
         onChangeText={setSearchQuery}
         style={styles.searchbar}
@@ -237,30 +243,28 @@ export default function RecipesListScreen() {
           selected={feasibilityFilter === 'all'}
           mode={feasibilityFilter === 'all' ? 'flat' : 'outlined'}
           onPress={() => setFeasibilityFilter('all')}>
-          Toutes
+          {t('recipes.list.filterAll')}
         </Chip>
         <Chip
           selected={feasibilityFilter === 'ready'}
           mode={feasibilityFilter === 'ready' ? 'flat' : 'outlined'}
           onPress={() => setFeasibilityFilter('ready')}>
-          Realisables
+          {t('recipes.list.filterReady')}
         </Chip>
         <Chip
           selected={feasibilityFilter === 'missing'}
           mode={feasibilityFilter === 'missing' ? 'flat' : 'outlined'}
           onPress={() => setFeasibilityFilter('missing')}>
-          A completer
+          {t('recipes.list.filterMissing')}
         </Chip>
       </View>
 
       {hasDetailsError ? (
-        <MutedText>
-          Le statut &quot;realisable&quot; est temporairement indisponible pour certaines recettes.
-        </MutedText>
+        <MutedText>{t('recipes.list.feasibilityUnavailable')}</MutedText>
       ) : null}
 
       {isInitialLoading ? (
-        <StateMessage message="Chargement de tes recettes..." />
+        <StateMessage message={t('common.loading')} />
       ) : hasBlockingError ? (
         <StateMessage
           tone="error"
@@ -271,7 +275,7 @@ export default function RecipesListScreen() {
         <StateMessage
           icon="chef-hat"
           message={
-            recipes.length === 0 ? 'Aucune recette pour le moment.' : 'Aucune recette ne correspond a tes filtres.'
+            recipes.length === 0 ? t('recipes.list.empty') : t('recipes.list.noMatch')
           }
         />
       ) : (
@@ -287,7 +291,7 @@ export default function RecipesListScreen() {
 
       <FAB
         icon="plus"
-        label="Creer une recette"
+        label={t('recipes.list.create')}
         style={styles.fab}
         onPress={() => router.push(RECIPE_FORM_ROUTE)}
       />

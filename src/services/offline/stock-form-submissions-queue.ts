@@ -31,6 +31,8 @@ export type EnqueuePendingStockFormSubmissionInput =
       mode: 'edit';
       stockItemId: string;
       productId: string;
+      /** false : date inchangée, on ne la renvoie pas (une date déjà passée serait refusée). */
+      expirationChanged?: boolean;
       quantityTypeId?: string;
       baseUnitId?: string;
     });

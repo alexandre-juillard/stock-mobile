@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Image, RefreshControl, ScrollView, View } from 'react-native';
 import { Button, Card, Chip, HelperText, Snackbar, Text, TextInput } from 'react-native-paper';
 
@@ -43,14 +44,13 @@ import {
   type ProfileTheme,
 } from '@/services/offline/profile-mutations-queue';
 import { mapErrorToUi } from '@/utils/error-mapper';
+import i18n, { changeAppLanguage, getCurrentLanguage, type AppLanguage } from '@/i18n';
 import { toUploadFile } from '@/utils/upload-file';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const THEME_OPTIONS: { value: ProfileTheme; label: string }[] = [
-  { value: 'light', label: 'Clair' },
-  { value: 'dark', label: 'Sombre' },
-];
+const THEME_OPTIONS: ProfileTheme[] = ['light', 'dark'];
+const LANGUAGE_OPTIONS: AppLanguage[] = ['fr', 'en'];
 
 interface ProfileFormValues {
   firstName: string;
@@ -80,15 +80,15 @@ function validateProfileForm(values: ProfileFormValues): ProfileFieldErrors {
   const errors: ProfileFieldErrors = {};
 
   if (!values.firstName.trim()) {
-    errors.firstName = 'Le prenom est requis';
+    errors.firstName = 'validation.firstNameRequired';
   }
 
   if (!values.lastName.trim()) {
-    errors.lastName = 'Le nom est requis';
+    errors.lastName = 'validation.lastNameRequired';
   }
 
   if (!EMAIL_PATTERN.test(values.email.trim())) {
-    errors.email = 'Email invalide';
+    errors.email = 'validation.emailInvalid';
   }
 
   return errors;
@@ -100,6 +100,7 @@ async function toAvatarFile(selection: PendingAvatarSelection): Promise<Blob> {
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isOffline = useIsOffline();
   const styles = useStyles();
@@ -185,8 +186,6 @@ export default function ProfileScreen() {
         updateProfile: async (payload) => {
           await updateProfile(payload);
         },
-        // Choix de langue masqué dans l'app (textes en français uniquement) ;
-        // conservé pour rejouer d'éventuelles actions déjà en file d'attente.
         updateLocale: async (payload) => {
           await updateLocale(payload);
         },
@@ -217,20 +216,23 @@ export default function ProfileScreen() {
 
       if (profileResult.status === 'retry_later' && profileResult.retryCount > 0) {
         syncMessages.push(
-          `${profileResult.syncedCount} action(s) profil synchronisee(s), ${profileResult.retryCount} encore en attente.`
+          i18n.t('offline.partiallySynced', {
+            synced: profileResult.syncedCount,
+            pending: profileResult.retryCount,
+          })
         );
       } else if (profileResult.status === 'failed' && profileResult.failedCount > 0) {
-        syncMessages.push(`${profileResult.failedCount} action(s) profil ont echoue.`);
+        syncMessages.push(i18n.t('offline.failed', { count: profileResult.failedCount }));
       } else if (profileResult.status === 'synced' && profileResult.syncedCount > 0) {
-        syncMessages.push(`${profileResult.syncedCount} action(s) profil synchronisee(s).`);
+        syncMessages.push(i18n.t('offline.synced', { count: profileResult.syncedCount }));
       }
 
       if (logoutResult.status === 'retry_later' && logoutResult.retryCount > 0) {
-        syncMessages.push(`${logoutResult.retryCount} deconnexion(s) serveur restent en attente.`);
+        syncMessages.push(i18n.t('offline.pendingCount', { count: logoutResult.retryCount }));
       } else if (logoutResult.status === 'failed' && logoutResult.failedCount > 0) {
-        syncMessages.push(`${logoutResult.failedCount} jeton(s) de deconnexion ont ete ignores.`);
+        syncMessages.push(i18n.t('auth.login.logoutRevokeFailed'));
       } else if (logoutResult.status === 'synced' && logoutResult.syncedCount > 0) {
-        syncMessages.push('Jetons de deconnexion en attente synchronises.');
+        syncMessages.push(i18n.t('auth.login.logoutSynced'));
       }
 
       if (syncMessages.length > 0) {
@@ -301,7 +303,7 @@ export default function ProfileScreen() {
     };
 
     if (isOffline) {
-      await enqueueProfileMutation(actionInput, 'Profil enregistre hors ligne.');
+      await enqueueProfileMutation(actionInput, i18n.t('offline.savedOffline'));
       return;
     }
 
@@ -310,10 +312,10 @@ export default function ProfileScreen() {
     try {
       await updateProfile(normalizedValues);
       await invalidateProfileQueries(queryClient);
-      setSnackbarMessage('Profil mis a jour.');
+      setSnackbarMessage(i18n.t('profile.saved'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueueProfileMutation(actionInput, 'Reseau instable: profil place en file hors ligne.');
+        await enqueueProfileMutation(actionInput, i18n.t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -329,18 +331,19 @@ export default function ProfileScreen() {
     }
   }, [enqueueProfileMutation, isOffline, profileForm, queryClient]);
 
-  const handleSaveTheme = useCallback(async () => {
+  const handleSaveTheme = useCallback(async (theme: ProfileTheme) => {
+    setThemeDraft(theme);
     const actionInput: EnqueuePendingProfileMutationInput = {
       type: 'update_settings',
       payload: {
-        theme: selectedTheme,
+        theme,
       },
     };
 
-    applyProfileThemeOptimistically(queryClient, selectedTheme);
+    applyProfileThemeOptimistically(queryClient, theme);
 
     if (isOffline) {
-      await enqueueProfileMutation(actionInput, 'Theme enregistre hors ligne.');
+      await enqueueProfileMutation(actionInput, i18n.t('offline.savedOffline'));
       return;
     }
 
@@ -349,10 +352,10 @@ export default function ProfileScreen() {
     try {
       await updateSettings(actionInput.payload);
       await invalidateProfileQueries(queryClient);
-      setSnackbarMessage('Theme mis a jour.');
+      setSnackbarMessage(i18n.t('profile.themeSaved'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueueProfileMutation(actionInput, 'Reseau instable: theme place en file hors ligne.');
+        await enqueueProfileMutation(actionInput, i18n.t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -361,7 +364,39 @@ export default function ProfileScreen() {
     } finally {
       setIsSubmittingTheme(false);
     }
-  }, [enqueueProfileMutation, isOffline, queryClient, selectedTheme]);
+  }, [enqueueProfileMutation, isOffline, queryClient]);
+
+  const [selectedLanguage, setSelectedLanguage] = useState<AppLanguage>(getCurrentLanguage());
+
+  const handleChangeLanguage = useCallback(
+    async (language: AppLanguage) => {
+      setSelectedLanguage(language);
+      await changeAppLanguage(language);
+
+      const actionInput: EnqueuePendingProfileMutationInput = {
+        type: 'update_locale',
+        payload: { locale: language },
+      };
+
+      if (isOffline) {
+        await enqueueProfileMutation(actionInput, i18n.t('offline.savedOffline'));
+        return;
+      }
+
+      try {
+        await updateLocale({ locale: language });
+        setSnackbarMessage(i18n.t('profile.languageSaved'));
+      } catch (error) {
+        if (shouldQueueAfterError(error)) {
+          await enqueueProfileMutation(actionInput, i18n.t('offline.savedAfterNetworkError'));
+          return;
+        }
+
+        setSnackbarMessage(mapErrorToUi(error).message);
+      }
+    },
+    [enqueueProfileMutation, isOffline]
+  );
 
   const handlePickAvatar = useCallback(async () => {
     if (isPickingAvatar || isBusy) {
@@ -374,7 +409,7 @@ export default function ProfileScreen() {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permissionResult.granted) {
-        setSnackbarMessage('Autorise l acces a la galerie pour modifier ton avatar.');
+        setSnackbarMessage(i18n.t('stock.form.galleryPermission'));
         return;
       }
 
@@ -397,7 +432,7 @@ export default function ProfileScreen() {
       };
 
       if (isOffline) {
-        await enqueueProfileMutation(actionInput, 'Avatar enregistre hors ligne.');
+        await enqueueProfileMutation(actionInput, i18n.t('offline.savedOffline'));
         return;
       }
 
@@ -408,10 +443,10 @@ export default function ProfileScreen() {
         await uploadAvatar({ file: avatarBlob });
         setAvatarPreviewUri(null);
         await invalidateProfileQueries(queryClient);
-        setSnackbarMessage('Avatar mis a jour.');
+        setSnackbarMessage(i18n.t('profile.avatarSaved'));
       } catch (error) {
         if (shouldQueueAfterError(error)) {
-          await enqueueProfileMutation(actionInput, 'Reseau instable: avatar place en file hors ligne.');
+          await enqueueProfileMutation(actionInput, i18n.t('offline.savedAfterNetworkError'));
           return;
         }
 
@@ -435,7 +470,7 @@ export default function ProfileScreen() {
     setAvatarPreviewUri(null);
 
     if (isOffline) {
-      await enqueueProfileMutation(actionInput, 'Suppression avatar enregistree hors ligne.');
+      await enqueueProfileMutation(actionInput, i18n.t('offline.savedOffline'));
       return;
     }
 
@@ -444,10 +479,10 @@ export default function ProfileScreen() {
     try {
       await deleteAvatar();
       await invalidateProfileQueries(queryClient);
-      setSnackbarMessage('Avatar supprime.');
+      setSnackbarMessage(i18n.t('profile.avatarDeleted'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueueProfileMutation(actionInput, 'Reseau instable: suppression avatar en file hors ligne.');
+        await enqueueProfileMutation(actionInput, i18n.t('offline.savedAfterNetworkError'));
         return;
       }
 
@@ -489,11 +524,11 @@ export default function ProfileScreen() {
 
   const displayName = useMemo(() => {
     const fullName = `${profileForm.firstName.trim()} ${profileForm.lastName.trim()}`.trim();
-    return fullName || 'Utilisateur';
-  }, [profileForm.firstName, profileForm.lastName]);
+    return fullName || profile?.email || '';
+  }, [profile?.email, profileForm.firstName, profileForm.lastName]);
 
   const displayEmail = useMemo(() => {
-    return profileForm.email.trim() || profile?.email || 'Email non renseigne';
+    return profileForm.email.trim() || profile?.email || '';
   }, [profile?.email, profileForm.email]);
 
   const displayAvatarUri =
@@ -503,19 +538,18 @@ export default function ProfileScreen() {
   const disableProfileActions = isBusy || (profileQuery.isLoading && !profile);
 
   return (
-    <ScreenShell title="Profil" subtitle="Gere ton compte, ton theme et ton avatar.">
+    <ScreenShell title={t('profile.title')}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void handleRefresh()} />}>
-        {isOffline ? <MutedText>Tu es hors ligne: les changements seront synchronises plus tard.</MutedText> : null}
+        {isOffline ? <MutedText>{t('common.offlineChangesHint')}</MutedText> : null}
 
         {hasPendingActions ? (
           <PendingSyncCard
             messages={[
-              pendingProfileMutationsCount > 0 &&
-                `${pendingProfileMutationsCount} action(s) profil en attente de synchronisation.`,
-              pendingLogoutRevokesCount > 0 && `${pendingLogoutRevokesCount} revoke(s) de deconnexion en attente.`,
+              pendingProfileMutationsCount + pendingLogoutRevokesCount > 0 &&
+                t('offline.pendingCount', { count: pendingProfileMutationsCount + pendingLogoutRevokesCount }),
             ]}
             canSync={!isOffline}
             onSync={() => void handleSyncQueues()}
@@ -529,7 +563,7 @@ export default function ProfileScreen() {
             <Card.Content style={styles.errorCardContent}>
               <Text style={styles.errorText}>{mapErrorToUi(profileQuery.error).message}</Text>
               <Button mode="outlined" onPress={() => void handleRefresh()} disabled={isBusy}>
-                Reessayer
+                {t('common.retry')}
               </Button>
             </Card.Content>
           </Card>
@@ -554,17 +588,17 @@ export default function ProfileScreen() {
               </View>
             </View>
 
-            {!profile && profileQuery.isLoading ? <MutedText>Chargement du profil...</MutedText> : null}
+            {!profile && profileQuery.isLoading ? <MutedText>{t('common.loading')}</MutedText> : null}
           </Card.Content>
         </Card>
 
         <Card mode="outlined">
           <Card.Content style={styles.sectionContent}>
-            <Text variant="titleMedium">Informations</Text>
+            <Text variant="titleMedium">{t('profile.information')}</Text>
 
             <TextInput
               mode="outlined"
-              label="Prenom"
+              label={t('auth.firstName')}
               value={profileForm.firstName}
               onChangeText={(value) => {
                 setProfileDraft({
@@ -580,12 +614,12 @@ export default function ProfileScreen() {
               disabled={disableProfileActions}
             />
             <HelperText type="error" visible={Boolean(profileErrors.firstName)}>
-              {profileErrors.firstName}
+              {profileErrors.firstName ? t(profileErrors.firstName) : null}
             </HelperText>
 
             <TextInput
               mode="outlined"
-              label="Nom"
+              label={t('auth.lastName')}
               value={profileForm.lastName}
               onChangeText={(value) => {
                 setProfileDraft({
@@ -601,12 +635,12 @@ export default function ProfileScreen() {
               disabled={disableProfileActions}
             />
             <HelperText type="error" visible={Boolean(profileErrors.lastName)}>
-              {profileErrors.lastName}
+              {profileErrors.lastName ? t(profileErrors.lastName) : null}
             </HelperText>
 
             <TextInput
               mode="outlined"
-              label="Email"
+              label={t('auth.email')}
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
@@ -625,7 +659,7 @@ export default function ProfileScreen() {
               disabled={disableProfileActions}
             />
             <HelperText type="error" visible={Boolean(profileErrors.email)}>
-              {profileErrors.email}
+              {profileErrors.email ? t(profileErrors.email) : null}
             </HelperText>
 
             <Button
@@ -633,44 +667,58 @@ export default function ProfileScreen() {
               onPress={() => void handleSaveProfile()}
               loading={isSubmittingProfile}
               disabled={disableProfileActions}>
-              Enregistrer le profil
+              {t('profile.saveProfile')}
             </Button>
           </Card.Content>
         </Card>
 
         <Card mode="outlined">
           <Card.Content style={styles.sectionContent}>
-            <Text variant="titleMedium">Theme</Text>
+            <Text variant="titleMedium">{t('profile.theme')}</Text>
             <View style={styles.optionsWrap}>
-              {THEME_OPTIONS.map((option) => {
-                const isSelected = selectedTheme === option.value;
+              {THEME_OPTIONS.map((theme) => {
+                const isSelected = selectedTheme === theme;
 
                 return (
                   <Chip
-                    key={option.value}
+                    key={theme}
                     selected={isSelected}
                     mode={isSelected ? 'flat' : 'outlined'}
-                    onPress={() => setThemeDraft(option.value)}
-                    disabled={isBusy}>
-                    {option.label}
+                    onPress={() => void handleSaveTheme(theme)}
+                    disabled={isBusy || isSubmittingTheme}>
+                    {t(`profile.themes.${theme}`)}
                   </Chip>
                 );
               })}
             </View>
-
-            <Button
-              mode="contained-tonal"
-              onPress={() => void handleSaveTheme()}
-              loading={isSubmittingTheme}
-              disabled={isBusy}>
-              Enregistrer le theme
-            </Button>
           </Card.Content>
         </Card>
 
         <Card mode="outlined">
           <Card.Content style={styles.sectionContent}>
-            <Text variant="titleMedium">Avatar</Text>
+            <Text variant="titleMedium">{t('profile.language')}</Text>
+            <View style={styles.optionsWrap}>
+              {LANGUAGE_OPTIONS.map((language) => {
+                const isSelected = selectedLanguage === language;
+
+                return (
+                  <Chip
+                    key={language}
+                    selected={isSelected}
+                    mode={isSelected ? 'flat' : 'outlined'}
+                    onPress={() => void handleChangeLanguage(language)}
+                    disabled={isBusy}>
+                    {t(`profile.languages.${language}`)}
+                  </Chip>
+                );
+              })}
+            </View>
+          </Card.Content>
+        </Card>
+
+        <Card mode="outlined">
+          <Card.Content style={styles.sectionContent}>
+            <Text variant="titleMedium">{t('profile.avatar')}</Text>
             <View style={styles.avatarActionsRow}>
               <Button
                 mode="outlined"
@@ -678,7 +726,7 @@ export default function ProfileScreen() {
                 onPress={() => void handlePickAvatar()}
                 loading={isPickingAvatar || isUploadingAvatar}
                 disabled={isBusy}>
-                Choisir une image
+                {t('profile.chooseImage')}
               </Button>
 
               <Button
@@ -687,7 +735,7 @@ export default function ProfileScreen() {
                 onPress={() => void handleDeleteAvatar()}
                 loading={isDeletingAvatar}
                 disabled={isBusy || !displayAvatarUri}>
-                Supprimer l avatar
+                {t('profile.deleteAvatar')}
               </Button>
             </View>
           </Card.Content>
@@ -695,10 +743,10 @@ export default function ProfileScreen() {
 
         <Card mode="outlined">
           <Card.Content style={styles.sectionContent}>
-            <Text variant="titleMedium">Compte</Text>
+            <Text variant="titleMedium">{t('profile.account')}</Text>
             <View style={styles.accountActions}>
               <Button mode="outlined" icon="bell-outline" onPress={() => router.push(NOTIFICATIONS_ROUTE)}>
-                Parametres de notifications
+                {t('profile.notificationSettings')}
               </Button>
 
               <DangerButton
@@ -707,7 +755,7 @@ export default function ProfileScreen() {
                 onPress={() => void handleLogout()}
                 loading={isLoggingOut}
                 disabled={isBusy}>
-                Se deconnecter
+                {t('profile.logout')}
               </DangerButton>
             </View>
           </Card.Content>

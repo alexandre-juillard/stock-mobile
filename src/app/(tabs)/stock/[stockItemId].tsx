@@ -1,7 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Image, ScrollView, View } from 'react-native';
 import { Button, Card, Dialog, HelperText, Portal, Snackbar, Text, TextInput } from 'react-native-paper';
 
@@ -39,17 +41,13 @@ import { mapErrorToUi } from '@/utils/error-mapper';
 import { formatDate, formatNumber, normalizeQuantity, parseDecimalInput } from '@/utils/format';
 import { getFirstRouteParam } from '@/utils/route-params';
 
-interface StockProductWithPhotoUrl {
-  photoUrl?: string;
-}
-
 function formatNumberValue(value: number | undefined): string {
   return formatNumber(normalizeQuantity(value));
 }
 
-function formatDateValue(value: string | undefined): string {
+function formatDateValue(t: TFunction, value: string | undefined): string {
   if (!value) {
-    return 'Non renseignee';
+    return t('stock.detail.notSet');
   }
 
   return formatDate(value) ?? value;
@@ -140,6 +138,7 @@ function applyOptimisticRemoval(queryClient: QueryClient, stockItemId: string): 
 
 export default function StockItemDetailScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isOffline = useIsOffline();
   const styles = useStyles();
@@ -180,17 +179,17 @@ export default function StockItemDetailScreen() {
     return (stockItemsQuery.data?.data ?? []).find((item) => item.id === stockItemId) ?? null;
   }, [stockItemId, stockItemsQuery.data]);
 
-  const productName = stockItem?.product?.name ?? 'Produit sans nom';
+  const productName = stockItem?.product?.name ?? t('stock.unnamedProduct');
   const unitLabel = stockItem?.product?.baseUnit?.label ?? stockItem?.product?.baseUnit?.code ?? '';
   const quantityLabel = `${formatNumberValue(stockItem?.quantity)}${unitLabel ? ` ${unitLabel}` : ''}`;
   const thresholdLabel =
     typeof stockItem?.lowThreshold === 'number'
       ? `${formatNumberValue(stockItem.lowThreshold)}${unitLabel ? ` ${unitLabel}` : ''}`
-      : 'Non defini';
-  const expirationLabel = formatDateValue(stockItem?.expirationDate);
-  const categoryLabel = stockItem?.product?.category?.name ?? 'Sans categorie';
+      : t('stock.detail.notSet');
+  const expirationLabel = formatDateValue(t, stockItem?.expirationDate);
+  const categoryLabel = stockItem?.product?.category?.name ?? '';
 
-  const photoUrl = (stockItem?.product as StockProductWithPhotoUrl | undefined)?.photoUrl;
+  const photoUrl = stockItem?.product?.photoUrl;
   const photoUri = photoUrl ? resolveApiAssetUri(photoUrl) : null;
 
   const enqueueAction = useCallback(
@@ -232,17 +231,17 @@ export default function StockItemDetailScreen() {
       }
 
       if (result.status === 'synced' && result.syncedCount > 0) {
-        setSnackbarMessage(`${result.syncedCount} action(s) hors ligne synchronisee(s).`);
+        setSnackbarMessage(t('offline.synced', { count: result.syncedCount }));
       }
 
       if (result.status === 'retry_later' && result.retryCount > 0) {
         setSnackbarMessage(
-          `${result.syncedCount} action(s) synchronisee(s), ${result.retryCount} encore en attente.`
+          t('offline.partiallySynced', { synced: result.syncedCount, pending: result.retryCount })
         );
       }
 
       if (result.status === 'failed' && result.failedCount > 0) {
-        setSnackbarMessage(`${result.failedCount} action(s) n'ont pas pu etre rejouee(s).`);
+        setSnackbarMessage(t('offline.failed', { count: result.failedCount }));
       }
 
       await refreshPendingActionsCount();
@@ -256,6 +255,7 @@ export default function StockItemDetailScreen() {
     isOffline,
     queryClient,
     refreshPendingActionsCount,
+    t,
     updateQuantityMutation,
   ]);
 
@@ -289,7 +289,7 @@ export default function StockItemDetailScreen() {
 
     const parsedQuantity = parseDecimalInput(quantityDraft);
     if (!Number.isFinite(parsedQuantity) || parsedQuantity < 0) {
-      setQuantityFieldError('Renseigne une quantite valide (>= 0).');
+      setQuantityFieldError(t('validation.quantityInvalid'));
       return;
     }
 
@@ -303,10 +303,7 @@ export default function StockItemDetailScreen() {
     };
 
     if (isOffline) {
-      await enqueueAction(
-        pendingAction,
-        'Quantite mise a jour hors ligne. Synchronisation des que la connexion revient.'
-      );
+      await enqueueAction(pendingAction, t('offline.savedOffline'));
       return;
     }
 
@@ -316,20 +313,17 @@ export default function StockItemDetailScreen() {
         data: { quantity: parsedQuantity },
       });
       await invalidateStockQueries(queryClient);
-      setSnackbarMessage('Quantite mise a jour.');
+      setSnackbarMessage(t('stock.detail.quantityUpdated'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueueAction(
-          pendingAction,
-          'Reseau instable: mise a jour enregistree hors ligne et en attente de synchronisation.'
-        );
+        await enqueueAction(pendingAction, t('offline.savedAfterNetworkError'));
         return;
       }
 
       await invalidateStockQueries(queryClient);
       setSnackbarMessage(mapErrorToUi(error).message);
     }
-  }, [enqueueAction, isOffline, queryClient, quantityDraft, stockItemId, updateQuantityMutation]);
+  }, [enqueueAction, isOffline, queryClient, quantityDraft, stockItemId, t, updateQuantityMutation]);
 
   const handleAddToShoppingList = useCallback(async () => {
     if (!stockItemId) {
@@ -342,28 +336,22 @@ export default function StockItemDetailScreen() {
     };
 
     if (isOffline) {
-      await enqueueAction(
-        pendingAction,
-        'Ajout aux courses enregistre hors ligne. Synchronisation des que possible.'
-      );
+      await enqueueAction(pendingAction, t('offline.savedOffline'));
       return;
     }
 
     try {
       await addToShoppingListMutation.mutateAsync({ id: stockItemId });
-      setSnackbarMessage('Produit ajoute a la liste de courses.');
+      setSnackbarMessage(t('stock.detail.addedToShoppingList'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueueAction(
-          pendingAction,
-          'Reseau instable: ajout aux courses place en file hors ligne.'
-        );
+        await enqueueAction(pendingAction, t('offline.savedAfterNetworkError'));
         return;
       }
 
       setSnackbarMessage(mapErrorToUi(error).message);
     }
-  }, [addToShoppingListMutation, enqueueAction, isOffline, stockItemId]);
+  }, [addToShoppingListMutation, enqueueAction, isOffline, stockItemId, t]);
 
   const handleConsume = useCallback(async () => {
     if (!stockItemId) {
@@ -379,10 +367,7 @@ export default function StockItemDetailScreen() {
     };
 
     if (isOffline) {
-      await enqueueAction(
-        pendingAction,
-        'Produit retire hors ligne. Synchronisation des que la connexion revient.'
-      );
+      await enqueueAction(pendingAction, t('offline.savedOffline'));
       router.dismissTo(STOCK_ROUTE);
       return;
     }
@@ -393,10 +378,7 @@ export default function StockItemDetailScreen() {
       router.dismissTo(STOCK_ROUTE);
     } catch (error) {
       if (shouldQueueAfterError(error)) {
-        await enqueueAction(
-          pendingAction,
-          'Reseau instable: suppression enregistree hors ligne puis synchronisee plus tard.'
-        );
+        await enqueueAction(pendingAction, t('offline.savedAfterNetworkError'));
         router.dismissTo(STOCK_ROUTE);
         return;
       }
@@ -404,7 +386,7 @@ export default function StockItemDetailScreen() {
       await invalidateStockQueries(queryClient);
       setSnackbarMessage(mapErrorToUi(error).message);
     }
-  }, [deleteStockItemMutation, enqueueAction, isOffline, queryClient, router, stockItemId]);
+  }, [deleteStockItemMutation, enqueueAction, isOffline, queryClient, router, stockItemId, t]);
 
   const handleOpenEditForm = useCallback(() => {
     if (!stockItemId) {
@@ -416,10 +398,10 @@ export default function StockItemDetailScreen() {
 
   if (!stockItemId) {
     return (
-      <ScreenShell title="Detail produit">
-        <StateMessage tone="error" icon="alert-circle-outline" message="Identifiant du produit manquant.">
+      <ScreenShell title={t('stock.detail.title')}>
+        <StateMessage tone="error" icon="alert-circle-outline" message={t('stock.detail.missingId')}>
           <Button mode="outlined" onPress={() => router.dismissTo(STOCK_ROUTE)}>
-            Retour au stock
+            {t('stock.backToStock')}
           </Button>
         </StateMessage>
       </ScreenShell>
@@ -428,30 +410,27 @@ export default function StockItemDetailScreen() {
 
   return (
     <ScreenShell
-      title="Detail produit"
-      subtitle="Consulte les infos de ton produit et gere les actions rapides, meme hors ligne.">
-      {isOffline ? (
-        <MutedText>Tu es hors ligne: tes actions sont appliquees localement puis synchronisees ensuite.</MutedText>
-      ) : null}
+      title={t('stock.detail.title')}>
+      {isOffline ? <MutedText>{t('common.offlineChangesHint')}</MutedText> : null}
 
       {pendingActionsCount > 0 ? (
-        <MutedText>{pendingActionsCount} action(s) en attente de synchronisation pour ce produit.</MutedText>
+        <MutedText>{t('offline.pendingCount', { count: pendingActionsCount })}</MutedText>
       ) : null}
 
       {stockItemsQuery.isLoading ? (
-        <StateMessage message="Chargement du produit..." />
+        <StateMessage message={t('stock.detail.loading')} />
       ) : stockItemsQuery.isError ? (
         <StateMessage tone="error" icon="alert-circle-outline" message={mapErrorToUi(stockItemsQuery.error).message}>
           {!isOffline ? (
             <Button mode="outlined" onPress={() => void handleRefresh()}>
-              Reessayer
+              {t('common.retry')}
             </Button>
           ) : null}
         </StateMessage>
       ) : !stockItem ? (
-        <StateMessage icon="fridge-off-outline" message="Ce produit n'est plus present dans ton stock.">
+        <StateMessage icon="fridge-off-outline" message={t('stock.detail.notFound')}>
           <Button mode="outlined" onPress={() => router.dismissTo(STOCK_ROUTE)}>
-            Retour au stock
+            {t('stock.backToStock')}
           </Button>
         </StateMessage>
       ) : (
@@ -464,26 +443,31 @@ export default function StockItemDetailScreen() {
                 </Text>
                 {stockItem.status ? <StockStatusBadge status={stockItem.status} /> : null}
               </View>
-              <MutedText variant="bodyMedium">{categoryLabel}</MutedText>
+              <View style={styles.categoryRow}>
+                <View
+                  style={[styles.categoryDot, { backgroundColor: stockItem.product?.category?.color }]}
+                />
+                <MutedText variant="bodyMedium">{categoryLabel}</MutedText>
+              </View>
             </Card.Content>
           </Card>
 
           <Card mode="outlined" style={styles.outlinedCard}>
             <Card.Content style={styles.infoContent}>
               <View style={styles.infoRow}>
-                <MutedText variant="labelLarge">Quantite</MutedText>
+                <MutedText variant="labelLarge">{t('stock.quantity')}</MutedText>
                 <Text variant="bodyLarge" style={styles.infoValue}>
                   {quantityLabel}
                 </Text>
               </View>
               <View style={styles.infoRow}>
-                <MutedText variant="labelLarge">Seuil bas</MutedText>
+                <MutedText variant="labelLarge">{t('stock.lowThreshold')}</MutedText>
                 <Text variant="bodyLarge" style={styles.infoValue}>
                   {thresholdLabel}
                 </Text>
               </View>
               <View style={styles.infoRow}>
-                <MutedText variant="labelLarge">Expiration</MutedText>
+                <MutedText variant="labelLarge">{t('stock.expiration')}</MutedText>
                 <Text variant="bodyLarge" style={styles.infoValue}>
                   {expirationLabel}
                 </Text>
@@ -493,17 +477,17 @@ export default function StockItemDetailScreen() {
 
           <Card mode="outlined" style={styles.outlinedCard}>
             <Card.Content style={styles.photoContent}>
-              <MutedText variant="labelLarge">Photo</MutedText>
+              <MutedText variant="labelLarge">{t('stock.photo')}</MutedText>
               {photoUri ? (
                 <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="cover" />
               ) : (
                 <View style={styles.photoPlaceholder}>
                   <MaterialCommunityIcons name="image-off-outline" size={28} style={styles.placeholderIcon} />
                   <Text variant="bodyMedium" style={styles.centeredText}>
-                    Aucune photo disponible
+                    {t('stock.detail.noPhoto')}
                   </Text>
                   <MutedText variant="labelSmall" style={styles.centeredText}>
-                    Tu pourras en ajouter une dans l&apos;ecran d&apos;edition.
+                    {t('stock.detail.noPhotoHint')}
                   </MutedText>
                 </View>
               )}
@@ -517,7 +501,7 @@ export default function StockItemDetailScreen() {
                 icon="scale"
                 onPress={handleOpenQuantityDialog}
                 disabled={isActionPending}>
-                Modifier la quantite
+                {t('stock.detail.editQuantity')}
               </Button>
 
               <Button
@@ -525,11 +509,11 @@ export default function StockItemDetailScreen() {
                 icon="cart-plus"
                 onPress={() => void handleAddToShoppingList()}
                 disabled={isActionPending}>
-                Ajouter aux courses
+                {t('stock.detail.addToShoppingList')}
               </Button>
 
               <Button mode="outlined" icon="pencil" onPress={handleOpenEditForm} disabled={isActionPending}>
-                Editer le produit
+                {t('stock.detail.editProduct')}
               </Button>
 
               <DangerButton
@@ -537,7 +521,7 @@ export default function StockItemDetailScreen() {
                 icon="check-circle-outline"
                 onPress={() => setIsConsumeDialogVisible(true)}
                 disabled={isActionPending}>
-                Marquer consomme
+                {t('stock.detail.consume')}
               </DangerButton>
 
               {!isOffline ? (
@@ -546,7 +530,7 @@ export default function StockItemDetailScreen() {
                   icon="refresh"
                   loading={stockItemsQuery.isFetching}
                   onPress={() => void handleRefresh()}>
-                  Rafraichir
+                  {t('common.refresh')}
                 </Button>
               ) : null}
             </Card.Content>
@@ -555,11 +539,11 @@ export default function StockItemDetailScreen() {
       )}
       <Portal>
         <Dialog visible={isQuantityDialogVisible} onDismiss={() => setIsQuantityDialogVisible(false)}>
-          <Dialog.Title>Modifier la quantite</Dialog.Title>
+          <Dialog.Title>{t('stock.detail.editQuantity')}</Dialog.Title>
           <Dialog.Content style={styles.dialogContent}>
             <TextInput
               mode="outlined"
-              label={unitLabel ? `Quantite (${unitLabel})` : 'Quantite'}
+              label={unitLabel ? `${t('stock.quantity')} (${unitLabel})` : t('stock.quantity')}
               value={quantityDraft}
               onChangeText={setQuantityDraft}
               keyboardType="decimal-pad"
@@ -571,27 +555,24 @@ export default function StockItemDetailScreen() {
             </HelperText>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setIsQuantityDialogVisible(false)}>Annuler</Button>
+            <Button onPress={() => setIsQuantityDialogVisible(false)}>{t('common.cancel')}</Button>
             <Button
               onPress={() => void handleSaveQuantity()}
               loading={updateQuantityMutation.isPending}>
-              Enregistrer
+              {t('common.save')}
             </Button>
           </Dialog.Actions>
         </Dialog>
 
         <Dialog visible={isConsumeDialogVisible} onDismiss={() => setIsConsumeDialogVisible(false)}>
-          <Dialog.Title>Retirer ce produit du stock ?</Dialog.Title>
+          <Dialog.Title>{t('stock.detail.consumeTitle')}</Dialog.Title>
           <Dialog.Content>
-            <Text>
-              Cette action retire l&apos;article de ton stock actuel. Tu pourras le re-ajouter plus tard si
-              besoin.
-            </Text>
+            <Text>{t('stock.detail.consumeBody')}</Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setIsConsumeDialogVisible(false)}>Annuler</Button>
+            <Button onPress={() => setIsConsumeDialogVisible(false)}>{t('common.cancel')}</Button>
             <DangerButton onPress={() => void handleConsume()} loading={deleteStockItemMutation.isPending}>
-              Confirmer
+              {t('common.confirm')}
             </DangerButton>
           </Dialog.Actions>
         </Dialog>
@@ -622,6 +603,16 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   productName: {
     flex: 1,
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  categoryDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
   },
   outlinedCard: {
     borderRadius: radius.card,

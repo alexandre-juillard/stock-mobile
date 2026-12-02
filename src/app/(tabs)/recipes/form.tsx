@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import {
   Button,
@@ -250,6 +251,7 @@ function toUnitOptions(
 
 export default function RecipeFormScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isOffline = useIsOffline();
   const styles = useStyles();
@@ -326,7 +328,7 @@ export default function RecipeFormScreen() {
       .filter((product) => Boolean(product.id) && Boolean(product.name))
       .filter((product) => !hasStockSnapshot || stockProductIds.has(product.id!))
       .sort((first, second) => {
-        return (first.name ?? '').localeCompare(second.name ?? '', 'fr', { sensitivity: 'base' });
+        return (first.name ?? '').localeCompare(second.name ?? '', undefined, { sensitivity: 'base' });
       });
   }, [productsQuery.data, stockItemsQuery.data, stockProductIds]);
 
@@ -493,7 +495,7 @@ export default function RecipeFormScreen() {
 
         return {
           ...currentDialog,
-          errorMessage: 'Choisis un produit',
+          errorMessage: 'validation.productRequired',
         };
       });
       return;
@@ -508,7 +510,7 @@ export default function RecipeFormScreen() {
 
         return {
           ...currentDialog,
-          errorMessage: 'Renseigne une quantite strictement positive',
+          errorMessage: 'validation.quantityPositive',
         };
       });
       return;
@@ -523,7 +525,7 @@ export default function RecipeFormScreen() {
 
         return {
           ...currentDialog,
-          errorMessage: 'Choisis une unite',
+          errorMessage: 'validation.unitRequired',
         };
       });
       return;
@@ -545,7 +547,7 @@ export default function RecipeFormScreen() {
 
         return {
           ...currentDialog,
-          errorMessage: 'Ce produit est deja dans la recette',
+          errorMessage: 'validation.ingredientDuplicate',
         };
       });
       return;
@@ -562,7 +564,7 @@ export default function RecipeFormScreen() {
 
     const nextIngredient: RecipeIngredientFormValues = {
       productId,
-      productName: selectedProduct?.name ?? 'Produit inconnu',
+      productName: selectedProduct?.name ?? '',
       quantity: quantityNumber.toString(),
       unitId,
       unitLabel: resolvedUnitLabel,
@@ -606,34 +608,34 @@ export default function RecipeFormScreen() {
 
       if (result.status === 'retry_later' && result.retryCount > 0) {
         setSnackbarMessage(
-          `${result.syncedCount} soumission(s) synchronisee(s), ${result.retryCount} encore en attente.`
+          t('offline.partiallySynced', { synced: result.syncedCount, pending: result.retryCount })
         );
         return;
       }
 
       if (result.status === 'failed' && result.failedCount > 0) {
-        setSnackbarMessage(`${result.failedCount} soumission(s) en echec lors de la synchronisation.`);
+        setSnackbarMessage(t('offline.failed', { count: result.failedCount }));
         return;
       }
 
       if (result.status === 'synced' && result.syncedCount > 0) {
-        setSnackbarMessage(`${result.syncedCount} soumission(s) hors ligne synchronisee(s).`);
+        setSnackbarMessage(t('offline.synced', { count: result.syncedCount }));
       }
     } finally {
       setIsSyncingQueue(false);
     }
-  }, [isOffline, isSyncingQueue, queryClient, refreshPendingSubmissionsCount]);
+  }, [isOffline, isSyncingQueue, queryClient, refreshPendingSubmissionsCount, t]);
 
   const handleSubmitRecipe = handleSubmit(async (values) => {
     if (isEditing && !recipeId) {
-      setSnackbarMessage('Identifiant recette manquant.');
+      setSnackbarMessage(t('recipes.detail.notFound'));
       return;
     }
 
     if (values.ingredients.length === 0) {
       setError('ingredients', {
         type: 'manual',
-        message: 'Ajoute au moins un ingredient',
+        message: 'validation.ingredientsRequired',
       });
       return;
     }
@@ -643,7 +645,7 @@ export default function RecipeFormScreen() {
     if (isOffline) {
       await enqueuePendingRecipeFormSubmission(submissionInput);
       await refreshPendingSubmissionsCount();
-      setSnackbarMessage('Recette enregistree hors ligne. Synchronisation plus tard.');
+      setSnackbarMessage(t('offline.savedOffline'));
       router.dismissTo(RECIPES_ROUTE);
       return;
     }
@@ -659,7 +661,7 @@ export default function RecipeFormScreen() {
       if (shouldQueueAfterError(error)) {
         await enqueuePendingRecipeFormSubmission(submissionInput);
         await refreshPendingSubmissionsCount();
-        setSnackbarMessage('Reseau instable: soumission placee en file hors ligne.');
+        setSnackbarMessage(t('offline.savedAfterNetworkError'));
         router.dismissTo(RECIPES_ROUTE);
         return;
       }
@@ -691,15 +693,12 @@ export default function RecipeFormScreen() {
 
   return (
     <ScreenShell
-      title={isEditing ? 'Modifier la recette' : 'Creer une recette'}
-      subtitle="Definis le nom et les ingredients de ta recette.">
-      {isOffline ? (
-        <MutedText>Tu es hors ligne: les changements sont enregistres puis synchronises ensuite.</MutedText>
-      ) : null}
+      title={isEditing ? t('recipes.form.editTitle') : t('recipes.form.createTitle')}>
+      {isOffline ? <MutedText>{t('common.offlineChangesHint')}</MutedText> : null}
 
       {pendingSubmissionsCount > 0 ? (
         <PendingSyncCard
-          messages={[`${pendingSubmissionsCount} soumission(s) recette en attente.`]}
+          messages={[t('offline.pendingCount', { count: pendingSubmissionsCount })]}
           canSync={!isOffline}
           onSync={() => void handleSyncPendingSubmissions()}
           isSyncing={isSyncingQueue}
@@ -708,20 +707,20 @@ export default function RecipeFormScreen() {
       ) : null}
 
       {isLoadingData ? (
-        <StateMessage message="Chargement du formulaire..." />
+        <StateMessage message={t('common.loading')} />
       ) : hasLoadingError ? (
         <StateMessage
           tone="error"
           icon="alert-circle-outline"
           message={mapErrorToUi(productsQuery.error ?? stockItemsQuery.error ?? recipeQuery.error).message}>
           <Button mode="outlined" onPress={() => void handleRefreshData()}>
-            Reessayer
+            {t('common.retry')}
           </Button>
         </StateMessage>
       ) : isEditing && !recipeQuery.data?.data ? (
-        <StateMessage tone="error" icon="alert-circle-outline" message="Recette introuvable.">
+        <StateMessage tone="error" icon="alert-circle-outline" message={t('recipes.detail.notFound')}>
           <Button mode="outlined" onPress={() => router.dismissTo(RECIPES_ROUTE)}>
-            Retour aux recettes
+            {t('recipes.backToRecipes')}
           </Button>
         </StateMessage>
       ) : (
@@ -734,7 +733,7 @@ export default function RecipeFormScreen() {
                 render={({ field: { value, onBlur, onChange } }) => (
                   <TextInput
                     mode="outlined"
-                    label="Nom de la recette"
+                    label={t('recipes.form.name')}
                     value={value}
                     onBlur={onBlur}
                     onChangeText={onChange}
@@ -743,18 +742,18 @@ export default function RecipeFormScreen() {
                 )}
               />
               <HelperText type="error" visible={Boolean(formState.errors.name)}>
-                {formState.errors.name?.message}
+                {formState.errors.name?.message ? t(formState.errors.name.message) : null}
               </HelperText>
 
               <View style={styles.ingredientsHeader}>
-                <Text variant="titleMedium">Ingredients</Text>
+                <Text variant="titleMedium">{t('recipes.ingredients')}</Text>
                 <Button mode="text" icon="plus" onPress={openAddIngredientDialog} disabled={isSubmitting}>
-                  Ajouter
+                  {t('common.add')}
                 </Button>
               </View>
 
               {fields.length === 0 ? (
-                <MutedText>Ajoute ton premier ingredient.</MutedText>
+                <MutedText>{t('recipes.form.firstIngredient')}</MutedText>
               ) : (
                 fields.map((field, index) => {
                   const ingredient = watchedIngredients[index];
@@ -781,14 +780,14 @@ export default function RecipeFormScreen() {
                             icon="pencil"
                             onPress={() => openEditIngredientDialog(index)}
                             disabled={isSubmitting}>
-                            Modifier
+                            {t('common.edit')}
                           </Button>
                           <DangerButton
                             mode="outlined"
                             icon="delete-outline"
                             onPress={() => handleRemoveIngredient(index)}
                             disabled={isSubmitting}>
-                            Retirer
+                            {t('stock.form.removePhoto')}
                           </DangerButton>
                         </View>
                       </Card.Content>
@@ -798,7 +797,7 @@ export default function RecipeFormScreen() {
               )}
 
               <HelperText type="error" visible={Boolean(formState.errors.ingredients?.message)}>
-                {formState.errors.ingredients?.message}
+                {formState.errors.ingredients?.message ? t(formState.errors.ingredients.message) : null}
               </HelperText>
 
               <Button
@@ -806,11 +805,11 @@ export default function RecipeFormScreen() {
                 onPress={() => void handleSubmitRecipe()}
                 loading={isSubmitting}
                 disabled={isSubmitting}>
-                {isEditing ? 'Enregistrer les modifications' : 'Creer la recette'}
+                {isEditing ? t('stock.form.saveChanges') : t('recipes.form.submitCreate')}
               </Button>
 
               <Button mode="text" onPress={() => router.dismissTo(RECIPES_ROUTE)} disabled={isSubmitting}>
-                Annuler
+                {t('common.cancel')}
               </Button>
             </Card.Content>
           </Card>
@@ -819,11 +818,13 @@ export default function RecipeFormScreen() {
 
       <Portal>
         <Dialog visible={Boolean(ingredientDialog)} onDismiss={closeIngredientDialog}>
-          <Dialog.Title>{ingredientDialog?.index === null ? 'Ajouter un ingredient' : 'Modifier un ingredient'}</Dialog.Title>
+          <Dialog.Title>
+            {ingredientDialog?.index === null ? t('recipes.form.addIngredient') : t('recipes.form.editIngredient')}
+          </Dialog.Title>
           <Dialog.Content style={styles.dialogContent}>
             <TextInput
               mode="outlined"
-              label="Rechercher un produit"
+              label={t('stock.list.search')}
               value={ingredientDialog?.productSearchQuery ?? ''}
               onChangeText={(text) => {
                 setIngredientDialog((currentDialog) => {
@@ -841,7 +842,7 @@ export default function RecipeFormScreen() {
 
             <View style={styles.optionsWrap}>
               {filteredProductOptions.length === 0 ? (
-                <MutedText>Aucun produit disponible pour ce filtre.</MutedText>
+                <MutedText>{t('recipes.form.noProduct')}</MutedText>
               ) : (
                 filteredProductOptions.map((product) => {
                   if (!product.id) {
@@ -865,7 +866,7 @@ export default function RecipeFormScreen() {
 
             <TextInput
               mode="outlined"
-              label="Quantite"
+              label={t('stock.quantity')}
               keyboardType="decimal-pad"
               value={ingredientDialog?.quantity ?? ''}
               onChangeText={(text) => {
@@ -882,14 +883,14 @@ export default function RecipeFormScreen() {
               }}
             />
 
-            <Text variant="labelLarge">Unite</Text>
+            <Text variant="labelLarge">{t('recipes.form.unit')}</Text>
             {!ingredientDialog?.productId ? (
-              <MutedText>Choisis un produit pour afficher les unites.</MutedText>
+              <MutedText>{t('recipes.form.chooseProductFirst')}</MutedText>
             ) : unitsByTypeQuery.isLoading ? (
-              <MutedText>Chargement des unites...</MutedText>
+              <MutedText>{t('common.loading')}</MutedText>
             ) : unitsByTypeQuery.isError ? (
               <HelperText type="error" visible>
-                Impossible de charger les unites pour ce produit.
+                {t('recipes.form.unitsError')}
               </HelperText>
             ) : (
               <View style={styles.optionsWrap}>
@@ -911,13 +912,13 @@ export default function RecipeFormScreen() {
 
             {ingredientDialog?.errorMessage ? (
               <HelperText type="error" visible>
-                {ingredientDialog.errorMessage}
+                {t(ingredientDialog.errorMessage)}
               </HelperText>
             ) : null}
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={closeIngredientDialog}>Annuler</Button>
-            <Button onPress={handleSaveIngredientDialog}>Valider</Button>
+            <Button onPress={closeIngredientDialog}>{t('common.cancel')}</Button>
+            <Button onPress={handleSaveIngredientDialog}>{t('common.confirm')}</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>

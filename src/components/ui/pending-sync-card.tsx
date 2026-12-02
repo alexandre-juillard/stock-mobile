@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, Card, Text } from 'react-native-paper';
 
 import { radius, spacing } from '@/constants/theme';
@@ -21,9 +22,10 @@ export function PendingSyncCard({
   canSync,
   isSyncing,
   disabled,
-  syncLabel = 'Synchroniser',
+  syncLabel,
 }: PendingSyncCardProps): ReactNode {
   const styles = useStyles();
+  const { t } = useTranslation();
 
   return (
     <Card mode="outlined" style={styles.card}>
@@ -33,7 +35,7 @@ export function PendingSyncCard({
         ))}
         {canSync ? (
           <Button mode="outlined" icon="sync" onPress={onSync} loading={isSyncing} disabled={disabled}>
-            {syncLabel}
+            {syncLabel ?? t('common.sync')}
           </Button>
         ) : null}
       </Card.Content>

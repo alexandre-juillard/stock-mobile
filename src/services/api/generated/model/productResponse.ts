@@ -16,4 +16,5 @@ export interface ProductResponse {
   quantityType?: QuantityTypeResponse;
   baseUnit?: QuantityUnitResponse;
   isVisible?: boolean;
+  photoUrl?: string;
 }

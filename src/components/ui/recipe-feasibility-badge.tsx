@@ -1,3 +1,6 @@
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+
 import { StatusBadge, type IconName } from '@/components/ui/status-badge';
 import type { StatusTone } from '@/constants/colors';
 
@@ -14,22 +17,25 @@ const FEASIBILITY_VISUALS: Record<RecipeFeasibilityStatus, { icon: IconName; ton
   unknown: { icon: 'help-circle-outline', tone: 'neutral' },
 };
 
-function getFeasibilityLabel(status: RecipeFeasibilityStatus, missingCount?: number): string {
+function getFeasibilityLabel(
+  t: TFunction,
+  status: RecipeFeasibilityStatus,
+  missingCount?: number
+): string {
   if (status === 'ready') {
-    return 'Realisable';
+    return t('recipes.feasibility.ready');
   }
 
   if (status === 'unknown') {
-    return 'Statut indisponible';
+    return t('recipes.feasibility.unknown');
   }
 
-  if (missingCount && missingCount > 1) {
-    return `${missingCount} ingredients manquants`;
-  }
-
-  return missingCount === 1 ? '1 ingredient manquant' : 'Ingredients manquants';
+  return missingCount
+    ? t('recipes.feasibility.missingCount', { count: missingCount })
+    : t('recipes.feasibility.missing');
 }
 
 export function RecipeFeasibilityBadge({ status, missingCount }: RecipeFeasibilityBadgeProps) {
-  return <StatusBadge {...FEASIBILITY_VISUALS[status]} label={getFeasibilityLabel(status, missingCount)} />;
+  const { t } = useTranslation();
+  return <StatusBadge {...FEASIBILITY_VISUALS[status]} label={getFeasibilityLabel(t, status, missingCount)} />;
 }

@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { Button, Card, Dialog, Portal, Snackbar, Text } from 'react-native-paper';
 
@@ -78,9 +79,9 @@ function evaluateIngredientAvailability(
   stockByProductId: Map<string, StockItemResponse>
 ): IngredientAvailability {
   const productId = ingredient.product?.id ?? null;
-  const productName = ingredient.product?.name ?? 'Produit inconnu';
+  const productName = ingredient.product?.name ?? '';
   const requiredQuantity = normalizeQuantity(ingredient.quantity);
-  const requiredUnitLabel = ingredient.unit?.label ?? ingredient.unit?.code ?? 'unite';
+  const requiredUnitLabel = ingredient.unit?.label ?? ingredient.unit?.code ?? '';
 
   const defaultItem: IngredientAvailability = {
     productId,
@@ -175,16 +176,17 @@ function buildMissingProductsFromIngredients(
 
 const INGREDIENT_STATUS_VISUALS: Record<
   IngredientAvailabilityStatus,
-  { icon: keyof typeof MaterialCommunityIcons.glyphMap; label: string; tone: StatusTone }
+  { icon: keyof typeof MaterialCommunityIcons.glyphMap; tone: StatusTone }
 > = {
-  available: { icon: 'check-circle-outline', label: 'Disponible', tone: 'success' },
-  missing: { icon: 'close-circle-outline', label: 'Absent du stock', tone: 'danger' },
-  insufficient: { icon: 'alert-outline', label: 'Quantite insuffisante', tone: 'warning' },
-  unit_mismatch: { icon: 'swap-horizontal', label: 'Unite differente', tone: 'caution' },
+  available: { icon: 'check-circle-outline', tone: 'success' },
+  missing: { icon: 'close-circle-outline', tone: 'danger' },
+  insufficient: { icon: 'alert-outline', tone: 'warning' },
+  unit_mismatch: { icon: 'swap-horizontal', tone: 'caution' },
 };
 
 export default function RecipeDetailScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const isOffline = useIsOffline();
   const { status: statusColors } = useAppTheme();
@@ -309,24 +311,24 @@ export default function RecipeDetailScreen() {
       await Promise.all([refreshPendingActionsCount(), refreshReplayConflicts()]);
 
       if (result.status === 'business_conflict' || result.conflictCount > 0) {
-        setSnackbarMessage(`${result.conflictCount} conflit(s) detecte(s) apres synchronisation.`);
+        setSnackbarMessage(t('recipes.detail.syncConflicts', { count: result.conflictCount }));
         return;
       }
 
       if (result.status === 'retry_later' && result.retryCount > 0) {
         setSnackbarMessage(
-          `${result.syncedCount} action(s) synchronisee(s), ${result.retryCount} encore en attente.`
+          t('offline.partiallySynced', { synced: result.syncedCount, pending: result.retryCount })
         );
         return;
       }
 
       if (result.status === 'failed' && result.failedCount > 0) {
-        setSnackbarMessage(`${result.failedCount} action(s) n ont pas pu etre rejouee(s).`);
+        setSnackbarMessage(t('offline.failed', { count: result.failedCount }));
         return;
       }
 
       if (result.status === 'synced' && result.syncedCount > 0) {
-        setSnackbarMessage(`${result.syncedCount} action(s) hors ligne synchronisee(s).`);
+        setSnackbarMessage(t('offline.synced', { count: result.syncedCount }));
       }
     } finally {
       setIsSyncingQueue(false);
@@ -338,6 +340,7 @@ export default function RecipeDetailScreen() {
     recipeId,
     refreshPendingActionsCount,
     refreshReplayConflicts,
+    t,
   ]);
 
   const handleConsume = useCallback(
@@ -355,11 +358,7 @@ export default function RecipeDetailScreen() {
       if (isOffline) {
         await enqueuePendingRecipeAction(pendingAction);
         await refreshPendingActionsCount();
-        setSnackbarMessage(
-          force
-            ? 'Consommation forcee enregistree hors ligne.'
-            : 'Consommation enregistree hors ligne.'
-        );
+        setSnackbarMessage(t('offline.savedOffline'));
         return;
       }
 
@@ -378,21 +377,21 @@ export default function RecipeDetailScreen() {
 
         setSnackbarMessage(
           consumeResultCount > 0
-            ? `${consumeResultCount} ingredient(s) deduit(s) du stock.`
-            : 'Recette consommee.'
+            ? t('recipes.detail.consumedCount', { count: consumeResultCount })
+            : t('recipes.detail.consumed')
         );
       } catch (error) {
         const conflict = extractRecipeConsumeConflictFromError(error);
         if (conflict) {
           setConsumeConflict(conflict);
-          setSnackbarMessage('Conflit detecte: verifie les ingredients ou consomme en force.');
+          setSnackbarMessage(t('recipes.detail.conflictDetected'));
           return;
         }
 
         if (shouldQueueAfterError(error)) {
           await enqueuePendingRecipeAction(pendingAction);
           await refreshPendingActionsCount();
-          setSnackbarMessage('Reseau instable: consommation mise en file hors ligne.');
+          setSnackbarMessage(t('offline.savedAfterNetworkError'));
           return;
         }
 
@@ -406,6 +405,7 @@ export default function RecipeDetailScreen() {
       recipeId,
       refreshPendingActionsCount,
       refreshReplayConflicts,
+      t,
     ]
   );
 
@@ -446,12 +446,12 @@ export default function RecipeDetailScreen() {
 
   const handleAddMissingToShoppingList = useCallback(async () => {
     if (missingProductsForShoppingList.length === 0) {
-      setSnackbarMessage('Aucun ingredient manquant a ajouter.');
+      setSnackbarMessage(t('recipes.detail.noMissing'));
       return;
     }
 
     if (isOffline) {
-      setSnackbarMessage('Ajout aux courses indisponible hors ligne.');
+      setSnackbarMessage(t('recipes.detail.addMissingOffline'));
       return;
     }
 
@@ -480,26 +480,17 @@ export default function RecipeDetailScreen() {
 
       await queryClient.invalidateQueries({ queryKey: queryKeys.shoppingList.list });
 
-      const feedbackParts: string[] = [];
-      if (addedCount > 0) {
-        feedbackParts.push(`${addedCount} ajoute(s)`);
-      }
-      if (alreadyExistsCount > 0) {
-        feedbackParts.push(`${alreadyExistsCount} deja present(s)`);
-      }
-      if (failedCount > 0) {
-        feedbackParts.push(`${failedCount} en echec`);
-      }
-
       setSnackbarMessage(
-        feedbackParts.length > 0
-          ? `Courses: ${feedbackParts.join(', ')}.`
-          : 'Aucun ajout realise sur la liste de courses.'
+        t('recipes.detail.addMissingResult', {
+          added: addedCount,
+          existing: alreadyExistsCount,
+          failed: failedCount,
+        })
       );
     } finally {
       setIsAddingMissingToShoppingList(false);
     }
-  }, [addShoppingListItemMutation, isOffline, missingProductsForShoppingList, queryClient]);
+  }, [addShoppingListItemMutation, isOffline, missingProductsForShoppingList, queryClient, t]);
 
   const handleEditRecipe = useCallback(() => {
     if (!recipeId) {
@@ -522,10 +513,10 @@ export default function RecipeDetailScreen() {
 
   if (!recipeId) {
     return (
-      <ScreenShell title="Detail recette">
-        <StateMessage tone="error" icon="alert-circle-outline" message="Identifiant recette manquant.">
+      <ScreenShell title={t('recipes.detail.title')}>
+        <StateMessage tone="error" icon="alert-circle-outline" message={t('recipes.detail.notFound')}>
           <Button mode="outlined" onPress={() => router.dismissTo(RECIPES_ROUTE)}>
-            Retour aux recettes
+            {t('recipes.backToRecipes')}
           </Button>
         </StateMessage>
       </ScreenShell>
@@ -533,12 +524,12 @@ export default function RecipeDetailScreen() {
   }
 
   return (
-    <ScreenShell title="Detail recette" subtitle="Verifie les ingredients et gere la consommation.">
-      {isOffline ? <MutedText>Tu es hors ligne: actions placees en file de synchronisation.</MutedText> : null}
+    <ScreenShell title={t('recipes.detail.title')}>
+      {isOffline ? <MutedText>{t('common.offlineChangesHint')}</MutedText> : null}
 
       {pendingActionsCount > 0 ? (
         <PendingSyncCard
-          messages={[`${pendingActionsCount} action(s) recette en attente.`]}
+          messages={[t('offline.pendingCount', { count: pendingActionsCount })]}
           canSync={!isOffline}
           onSync={() => void handleSyncPendingActions()}
           isSyncing={isSyncingQueue}
@@ -547,29 +538,32 @@ export default function RecipeDetailScreen() {
       ) : null}
 
       {recipeQuery.isLoading || stockItemsQuery.isLoading ? (
-        <StateMessage message="Chargement de la recette..." />
+        <StateMessage message={t('common.loading')} />
       ) : recipeQuery.isError || stockItemsQuery.isError ? (
         <StateMessage
           tone="error"
           icon="alert-circle-outline"
           message={mapErrorToUi(recipeQuery.error ?? stockItemsQuery.error).message}>
           <Button mode="outlined" onPress={() => void handleRefresh()}>
-            Reessayer
+            {t('common.retry')}
           </Button>
         </StateMessage>
       ) : !recipeQuery.data?.data ? (
-        <StateMessage tone="error" icon="alert-circle-outline" message="Recette introuvable.">
+        <StateMessage tone="error" icon="alert-circle-outline" message={t('recipes.detail.notFound')}>
           <Button mode="outlined" onPress={() => router.dismissTo(RECIPES_ROUTE)}>
-            Retour aux recettes
+            {t('recipes.backToRecipes')}
           </Button>
         </StateMessage>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <Card style={styles.headerCard}>
             <Card.Content style={styles.headerCardContent}>
-              <Text variant="titleLarge">{recipeQuery.data.data.name ?? 'Recette sans nom'}</Text>
+              <Text variant="titleLarge">{recipeQuery.data.data.name ?? ''}</Text>
               <MutedText>
-                {ingredientAvailabilities.length} ingredient(s) dont {availableIngredientsCount} disponible(s)
+                {t('recipes.detail.availability', {
+                  available: availableIngredientsCount,
+                  count: ingredientAvailabilities.length,
+                })}
               </MutedText>
             </Card.Content>
           </Card>
@@ -578,16 +572,13 @@ export default function RecipeDetailScreen() {
             <Card mode="outlined" style={styles.conflictCard}>
               <Card.Content style={styles.conflictCardContent}>
                 <Text variant="titleMedium" style={styles.conflictTitle}>
-                  Conflit de consommation detecte
+                  {t('recipes.detail.conflictTitle')}
                 </Text>
-                <Text>
-                  Certains ingredients sont absents ou insuffisants. Tu peux ajouter les manquants aux
-                  courses ou forcer la consommation.
-                </Text>
+                <Text>{t('recipes.detail.conflictBody')}</Text>
 
                 {activeConflict.missing.length > 0 ? (
                   <View style={styles.conflictListBlock}>
-                    <Text variant="labelLarge">Absents du stock</Text>
+                    <Text variant="labelLarge">{t('recipes.ingredientStatus.missing')}</Text>
                     {activeConflict.missing.map((missingItem) => (
                       <Text key={`missing-${missingItem.productId}`}>
                         - {missingItem.name}
@@ -598,11 +589,15 @@ export default function RecipeDetailScreen() {
 
                 {activeConflict.insufficient.length > 0 ? (
                   <View style={styles.conflictListBlock}>
-                    <Text variant="labelLarge">Quantite insuffisante</Text>
+                    <Text variant="labelLarge">{t('recipes.ingredientStatus.insufficient')}</Text>
                     {activeConflict.insufficient.map((insufficientItem) => (
                       <Text key={`insufficient-${insufficientItem.productId}`}>
-                        - {insufficientItem.name}: {formatNumber(insufficientItem.available)} dispo /{' '}
-                        {formatNumber(insufficientItem.required)} requis
+                        -{' '}
+                        {t('recipes.detail.insufficientLine', {
+                          name: insufficientItem.name,
+                          available: formatNumber(insufficientItem.available),
+                          required: formatNumber(insufficientItem.required),
+                        })}
                       </Text>
                     ))}
                   </View>
@@ -615,19 +610,19 @@ export default function RecipeDetailScreen() {
                     onPress={() => void handleAddMissingToShoppingList()}
                     loading={isAddingMissingToShoppingList}
                     disabled={isSubmitting}>
-                    Ajouter aux courses
+                    {t('stock.detail.addToShoppingList')}
                   </Button>
                   <Button
                     mode="contained"
                     icon="alert"
                     onPress={() => void handleConsume(true)}
                     disabled={isSubmitting}>
-                    Consommer en force
+                    {t('recipes.detail.forceConsume')}
                   </Button>
                 </View>
 
                 <Button mode="text" onPress={() => void handleDismissConflict()} disabled={isSubmitting}>
-                  Fermer le conflit
+                  {t('recipes.detail.dismissConflict')}
                 </Button>
               </Card.Content>
             </Card>
@@ -635,10 +630,10 @@ export default function RecipeDetailScreen() {
 
           <Card mode="outlined" style={styles.ingredientsCard}>
             <Card.Content style={styles.ingredientsCardContent}>
-              <Text variant="titleMedium">Ingredients</Text>
+              <Text variant="titleMedium">{t('recipes.ingredients')}</Text>
 
               {ingredientAvailabilities.length === 0 ? (
-                <MutedText>Cette recette ne contient pas encore d ingredients.</MutedText>
+                <MutedText>{t('recipes.detail.noIngredients')}</MutedText>
               ) : (
                 ingredientAvailabilities.map((ingredientItem, index) => {
                   const statusVisual = INGREDIENT_STATUS_VISUALS[ingredientItem.status];
@@ -654,14 +649,19 @@ export default function RecipeDetailScreen() {
                       <View style={styles.ingredientTextBlock}>
                         <Text variant="titleMedium">{ingredientItem.productName}</Text>
                         <MutedText>
-                          Requis: {formatNumber(ingredientItem.requiredQuantity)} {ingredientItem.requiredUnitLabel}
+                          {t('recipes.detail.required', {
+                            quantity: formatNumber(ingredientItem.requiredQuantity),
+                            unit: ingredientItem.requiredUnitLabel,
+                          })}
                         </MutedText>
                         <MutedText>
-                          Disponible: {formatNumber(ingredientItem.availableQuantity)}{' '}
-                          {ingredientItem.availableUnitLabel}
+                          {t('recipes.detail.available', {
+                            quantity: formatNumber(ingredientItem.availableQuantity),
+                            unit: ingredientItem.availableUnitLabel,
+                          })}
                         </MutedText>
                         <Text style={[styles.ingredientStatusText, { color: statusColor }]}>
-                          {statusVisual.label}
+                          {t(`recipes.ingredientStatus.${ingredientItem.status}`)}
                         </Text>
                       </View>
                     </View>
@@ -674,7 +674,7 @@ export default function RecipeDetailScreen() {
           <Card style={styles.actionsCard}>
             <Card.Content style={styles.actionsCardContent}>
               <Button mode="contained" icon="silverware-fork-knife" onPress={() => void handleConsume(false)} disabled={isSubmitting}>
-                Consommer la recette
+                {t('recipes.detail.consume')}
               </Button>
 
               <Button
@@ -683,11 +683,11 @@ export default function RecipeDetailScreen() {
                 onPress={() => void handleAddMissingToShoppingList()}
                 loading={isAddingMissingToShoppingList}
                 disabled={isSubmitting || missingProductsForShoppingList.length === 0}>
-                Ajouter les manquants aux courses
+                {t('recipes.detail.addMissing')}
               </Button>
 
               <Button mode="outlined" icon="pencil" onPress={handleEditRecipe} disabled={isSubmitting}>
-                Editer la recette
+                {t('recipes.detail.edit')}
               </Button>
 
               <DangerButton
@@ -695,12 +695,12 @@ export default function RecipeDetailScreen() {
                 icon="delete-outline"
                 onPress={() => setIsDeleteDialogVisible(true)}
                 disabled={isSubmitting}>
-                Supprimer la recette
+                {t('recipes.detail.delete')}
               </DangerButton>
 
               {!isOffline ? (
                 <Button mode="text" icon="refresh" onPress={() => void handleRefresh()} disabled={isSubmitting}>
-                  Rafraichir
+                  {t('common.refresh')}
                 </Button>
               ) : null}
             </Card.Content>
@@ -710,19 +710,19 @@ export default function RecipeDetailScreen() {
 
       <Portal>
         <Dialog visible={isDeleteDialogVisible} onDismiss={() => setIsDeleteDialogVisible(false)}>
-          <Dialog.Title>Supprimer cette recette ?</Dialog.Title>
+          <Dialog.Title>{t('recipes.detail.deleteTitle')}</Dialog.Title>
           <Dialog.Content>
-            <Text>La recette sera retiree de ta liste. Cette action est irreversible.</Text>
+            <Text>{t('recipes.detail.deleteBody')}</Text>
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setIsDeleteDialogVisible(false)} disabled={isSubmitting}>
-              Annuler
+              {t('common.cancel')}
             </Button>
             <DangerButton
               onPress={() => void handleDeleteRecipe()}
               loading={deleteRecipeMutation.isPending}
               disabled={isSubmitting}>
-              Supprimer
+              {t('common.delete')}
             </DangerButton>
           </Dialog.Actions>
         </Dialog>
