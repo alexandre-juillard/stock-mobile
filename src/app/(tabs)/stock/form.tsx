@@ -830,6 +830,7 @@ export default function StockItemFormScreen() {
                     value={value ?? ''}
                     onChange={onChange}
                     error={Boolean(formState.errors.expirationDate)}
+                    minimumDate={new Date()}
                   />
                 )}
               />
