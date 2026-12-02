@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { ApiClientError } from '@/services/api/http-client';
+import { ApiClientError, NetworkError } from '@/services/api/http-client';
 
 const SYNC_ERROR_FALLBACK_MESSAGE = 'Erreur de synchronisation';
 
@@ -30,16 +30,26 @@ export function createQueuedEntryMeta(): QueuedEntryMeta {
   };
 }
 
+const RETRYABLE_HTTP_STATUSES = new Set([502, 503, 504]);
+
 /**
- * Une erreur 4xx est définitive : rejouer la requête ne changera rien.
- * Toute autre erreur (réseau, 5xx...) peut être retentée plus tard.
+ * Seuls un serveur injoignable ou momentanément indisponible justifient de rejouer la
+ * requête plus tard. Toute autre erreur (4xx, 500, bug applicatif) est définitive : la mettre
+ * en file la masquerait derrière un faux « réseau instable ».
  */
-export function isNonRetryableError(error: unknown): error is ApiClientError {
-  return error instanceof ApiClientError && error.status >= 400 && error.status < 500;
+export function isRetryableError(error: unknown): boolean {
+  return (
+    error instanceof NetworkError ||
+    (error instanceof ApiClientError && RETRYABLE_HTTP_STATUSES.has(error.status))
+  );
+}
+
+export function isNonRetryableError(error: unknown): error is Error {
+  return error instanceof Error && !isRetryableError(error);
 }
 
 export function shouldQueueAfterError(error: unknown): boolean {
-  return !isNonRetryableError(error);
+  return isRetryableError(error);
 }
 
 function withFailedAttempt<T extends QueuedEntryMeta>(entry: T, error: unknown): T {
