@@ -51,3 +51,7 @@ example
 .env
 AGENT.md
 CLAUDE.md
+
+# Dossiers natifs generes par expo prebuild / expo run
+/android
+/ios

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "stock-mobile",
+    "name": "PantryFlow",
     "slug": "stock-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,9 +8,14 @@
     "scheme": "stockshop",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "fr.stockshop.app",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Choisir une photo pour un produit ou pour ton avatar."
+      }
     },
     "android": {
+      "package": "fr.stockshop.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -33,7 +38,15 @@
       "expo-notifications",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
