@@ -458,7 +458,7 @@ export default function CategoriesScreen() {
     <ScreenShell
       title="Categories"
       subtitle="Cree, modifie et supprime tes categories sans quitter cet ecran.">
-      <Button mode="text" icon="arrow-left" onPress={() => router.push(STOCK_ROUTE)} disabled={isSubmitting}>
+      <Button mode="text" icon="arrow-left" onPress={() => router.dismissTo(STOCK_ROUTE)} disabled={isSubmitting}>
         Retour au stock
       </Button>
 

@@ -99,7 +99,15 @@ export default function ForgotPasswordScreen() {
   });
 
   return (
-    <ScreenShell title="Mot de passe oublie" subtitle="On t envoie un lien pour choisir un nouveau mot de passe.">
+    <ScreenShell
+      title="Mot de passe oublie"
+      subtitle="On t envoie un lien pour choisir un nouveau mot de passe."
+      scrollable
+      overlay={
+        <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4000}>
+          {snackbarMessage}
+        </Snackbar>
+      }>
       <Controller
         control={control}
         name="email"
@@ -134,9 +142,6 @@ export default function ForgotPasswordScreen() {
         <TextLink href={LOGIN_ROUTE}>Retour a la connexion</TextLink>
       </View>
 
-      <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4000}>
-        {snackbarMessage}
-      </Snackbar>
     </ScreenShell>
   );
 }

@@ -424,19 +424,19 @@ export default function RecipeDetailScreen() {
     if (isOffline) {
       await enqueuePendingRecipeAction(pendingAction);
       await refreshPendingActionsCount();
-      router.replace(RECIPES_ROUTE);
+      router.dismissTo(RECIPES_ROUTE);
       return;
     }
 
     try {
       await deleteRecipeMutation.mutateAsync({ id: recipeId });
       await invalidateRecipeRelatedQueries(queryClient, recipeId);
-      router.replace(RECIPES_ROUTE);
+      router.dismissTo(RECIPES_ROUTE);
     } catch (error) {
       if (shouldQueueAfterError(error)) {
         await enqueuePendingRecipeAction(pendingAction);
         await refreshPendingActionsCount();
-        router.replace(RECIPES_ROUTE);
+        router.dismissTo(RECIPES_ROUTE);
         return;
       }
 
@@ -524,7 +524,7 @@ export default function RecipeDetailScreen() {
     return (
       <ScreenShell title="Detail recette">
         <StateMessage tone="error" icon="alert-circle-outline" message="Identifiant recette manquant.">
-          <Button mode="outlined" onPress={() => router.replace(RECIPES_ROUTE)}>
+          <Button mode="outlined" onPress={() => router.dismissTo(RECIPES_ROUTE)}>
             Retour aux recettes
           </Button>
         </StateMessage>
@@ -559,7 +559,7 @@ export default function RecipeDetailScreen() {
         </StateMessage>
       ) : !recipeQuery.data?.data ? (
         <StateMessage tone="error" icon="alert-circle-outline" message="Recette introuvable.">
-          <Button mode="outlined" onPress={() => router.replace(RECIPES_ROUTE)}>
+          <Button mode="outlined" onPress={() => router.dismissTo(RECIPES_ROUTE)}>
             Retour aux recettes
           </Button>
         </StateMessage>

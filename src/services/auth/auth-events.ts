@@ -1,15 +1,19 @@
-type UnauthorizedListener = () => void;
+import type { AuthTokens } from './token-storage';
 
-const listeners = new Set<UnauthorizedListener>();
+type UnauthorizedListener = () => void;
+type SessionRefreshedListener = (tokens: AuthTokens) => void;
+
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+const sessionRefreshedListeners = new Set<SessionRefreshedListener>();
 
 /**
  * S'abonne aux évènements "session invalide" (token expiré ou invalide).
  * Retourne une fonction de désabonnement.
  */
 export function onUnauthorized(listener: UnauthorizedListener): () => void {
-  listeners.add(listener);
+  unauthorizedListeners.add(listener);
   return () => {
-    listeners.delete(listener);
+    unauthorizedListeners.delete(listener);
   };
 }
 
@@ -19,6 +23,21 @@ export function onUnauthorized(listener: UnauthorizedListener): () => void {
  * effacée et que l'utilisateur soit redirigé vers l'écran de connexion.
  */
 export function emitUnauthorized(): void {
-  listeners.forEach((listener) => listener());
+  unauthorizedListeners.forEach((listener) => listener());
 }
 
+/** S'abonne au renouvellement automatique des jetons par le client HTTP. */
+export function onSessionRefreshed(listener: SessionRefreshedListener): () => void {
+  sessionRefreshedListeners.add(listener);
+  return () => {
+    sessionRefreshedListeners.delete(listener);
+  };
+}
+
+/**
+ * Déclenché après un rafraîchissement réussi : l'API fait tourner le refresh
+ * token, l'ancien n'est donc plus valide (ex. pour la déconnexion).
+ */
+export function emitSessionRefreshed(tokens: AuthTokens): void {
+  sessionRefreshedListeners.forEach((listener) => listener(tokens));
+}

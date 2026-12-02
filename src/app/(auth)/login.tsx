@@ -40,9 +40,7 @@ export default function LoginScreen() {
   const routeNotice =
     routeNoticeKey === 'reset-link-sent'
       ? 'Lien de reinitialisation envoye. Verifie ta boite mail.'
-      : routeNoticeKey === 'password-reset-success'
-        ? 'Mot de passe mis a jour. Tu peux te connecter.'
-        : null;
+      : null;
 
   const displayedSnackbarMessage =
     snackbarMessage ?? (routeNotice && dismissedRouteNoticeKey !== routeNoticeKey ? routeNotice : null);
@@ -156,7 +154,25 @@ export default function LoginScreen() {
   return (
     <ScreenShell
       title="Connexion"
-      subtitle="Connecte-toi avec ton email/mot de passe ou Google.">
+      subtitle="Connecte-toi avec ton email/mot de passe ou Google."
+      scrollable
+      overlay={
+        <Snackbar
+          visible={Boolean(displayedSnackbarMessage)}
+          onDismiss={() => {
+            if (snackbarMessage) {
+              setSnackbarMessage(null);
+              return;
+            }
+
+            if (routeNoticeKey) {
+              setDismissedRouteNoticeKey(routeNoticeKey);
+            }
+          }}
+          duration={4000}>
+          {displayedSnackbarMessage}
+        </Snackbar>
+      }>
       <Controller
         control={control}
         name="email"
@@ -231,21 +247,6 @@ export default function LoginScreen() {
         <TextLink href={FORGOT_PASSWORD_ROUTE}>Mot de passe oublie</TextLink>
       </View>
 
-      <Snackbar
-        visible={Boolean(displayedSnackbarMessage)}
-        onDismiss={() => {
-          if (snackbarMessage) {
-            setSnackbarMessage(null);
-            return;
-          }
-
-          if (routeNoticeKey) {
-            setDismissedRouteNoticeKey(routeNoticeKey);
-          }
-        }}
-        duration={4000}>
-        {displayedSnackbarMessage}
-      </Snackbar>
     </ScreenShell>
   );
 }

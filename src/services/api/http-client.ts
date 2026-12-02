@@ -1,8 +1,13 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-import { emitUnauthorized } from '@/services/auth/auth-events';
-import { getAccessToken } from '@/services/auth/token-storage';
+import { emitSessionRefreshed, emitUnauthorized } from '@/services/auth/auth-events';
+import {
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+  type AuthTokens,
+} from '@/services/auth/token-storage';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL;
 
@@ -234,34 +239,66 @@ async function parseErrorPayload(response: Response): Promise<ApiErrorPayload> {
   return { message: rawText || undefined };
 }
 
+/**
+ * Mutator Orval : renvoie l'enveloppe `{ data, status, headers }` attendue par
+ * les types générés (`getProfileResponse`, etc.) — les écrans lisent `query.data?.data`.
+ */
 export async function apiFetch<T>(
   pathOrConfig: string | ApiRequestConfig,
   init: RequestInit = {}
 ): Promise<T> {
   const resolvedRequest = resolveRequest(pathOrConfig, init);
-  const baseUrl = getApiBaseUrl();
   const normalizedPath = normalizePath(resolvedRequest.path);
   const accessToken = await getAccessToken();
 
-  const headers = new Headers(resolvedRequest.init.headers ?? {});
-  const isFormDataBody =
-    typeof FormData !== 'undefined' && resolvedRequest.init.body instanceof FormData;
+  let response = await sendRequest(normalizedPath, resolvedRequest.init, accessToken);
+
+  // Jeton d'accès expiré (durée de vie courte) : on le renouvelle avec le refresh
+  // token puis on rejoue une seule fois la requête, sans déconnecter l'utilisateur.
+  if (response.status === 401 && accessToken && !normalizedPath.startsWith(AUTH_PATH_PREFIX)) {
+    const refreshedAccessToken = await refreshAccessToken();
+    if (refreshedAccessToken) {
+      response = await sendRequest(normalizedPath, resolvedRequest.init, refreshedAccessToken);
+    }
+  }
+
+  if (!response.ok) {
+    const payload = await parseErrorPayload(response);
+
+    // Le token attaché à la requête est invalide/expiré et n'a pas pu être
+    // renouvelé : on notifie le reste de l'appli (voir auth-context) pour effacer
+    // la session locale et rediriger automatiquement vers l'écran de connexion.
+    if (response.status === 401 && accessToken) {
+      emitUnauthorized();
+    }
+
+    throw new ApiClientError(payload, response.status, normalizedPath);
+  }
+
+  return { data: await readResponseBody(response), status: response.status, headers: response.headers } as T;
+}
+
+const AUTH_PATH_PREFIX = '/api/auth/';
+
+async function sendRequest(
+  normalizedPath: string,
+  init: RequestInit,
+  accessToken: string | null
+): Promise<Response> {
+  const baseUrl = getApiBaseUrl();
+  const headers = new Headers(init.headers ?? {});
+  const isFormDataBody = typeof FormData !== 'undefined' && init.body instanceof FormData;
 
   if (!isFormDataBody && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
-  if (accessToken && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${accessToken}`);
+  if (accessToken) {
+    headers.set('Authorization', 'Bearer ' + accessToken);
   }
 
-  let response: Response;
-
   try {
-    response = await fetch(`${baseUrl}${normalizedPath}`, {
-      ...resolvedRequest.init,
-      headers,
-    });
+    return await fetch(`${baseUrl}${normalizedPath}`, { ...init, headers });
   } catch (error) {
     if (error instanceof Error && /failed|network|connect/i.test(error.message)) {
       throw new Error(
@@ -271,31 +308,64 @@ export async function apiFetch<T>(
 
     throw error;
   }
+}
 
-  if (!response.ok) {
-    const payload = await parseErrorPayload(response);
+let refreshInFlight: Promise<string | null> | null = null;
 
-    // Le token attaché à la requête est invalide/expiré : on notifie le
-    // reste de l'appli (voir auth-context) pour effacer la session locale
-    // et rediriger automatiquement l'utilisateur vers l'écran de connexion.
-    if (response.status === 401 && accessToken) {
-      emitUnauthorized();
-    }
+/**
+ * Renouvelle la paire de jetons. Les appels concurrents partagent la même
+ * requête : l'API fait tourner le refresh token, un second appel avec l'ancien
+ * jeton échouerait et déconnecterait l'utilisateur à tort.
+ * Retourne null si le refresh token est absent, expiré ou révoqué ; une erreur
+ * réseau est propagée (hors ligne ≠ session invalide).
+ */
+function refreshAccessToken(): Promise<string | null> {
+  refreshInFlight ??= requestNewTokens().finally(() => {
+    refreshInFlight = null;
+  });
 
-    throw new ApiClientError(payload, response.status, normalizedPath);
+  return refreshInFlight;
+}
+
+async function requestNewTokens(): Promise<string | null> {
+  const refreshToken = await getRefreshToken();
+  if (!refreshToken) {
+    return null;
   }
 
+  const response = await sendRequest(
+    `${AUTH_PATH_PREFIX}refresh`,
+    { method: 'POST', body: JSON.stringify({ refreshToken }) },
+    null
+  );
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const payload = (await response.json()) as Partial<AuthTokens>;
+  if (!payload.accessToken || !payload.refreshToken) {
+    return null;
+  }
+
+  const tokens: AuthTokens = { accessToken: payload.accessToken, refreshToken: payload.refreshToken };
+  await setTokens(tokens);
+  emitSessionRefreshed(tokens);
+  return tokens.accessToken;
+}
+
+async function readResponseBody(response: Response): Promise<unknown> {
   if (response.status === 204) {
-    return undefined as T;
+    return undefined;
   }
 
   const responseContentType = response.headers.get('content-type') ?? '';
 
   if (responseContentType.includes('application/json')) {
-    return (await response.json()) as T;
+    return response.json();
   }
 
-  return (await response.text()) as T;
+  return response.text();
 }
 
 

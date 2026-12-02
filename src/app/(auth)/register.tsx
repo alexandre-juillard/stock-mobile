@@ -8,7 +8,7 @@ import { Button, HelperText, Snackbar } from 'react-native-paper';
 
 import { FormTextField } from '@/components/ui/form-text-field';
 import { MutedText } from '@/components/ui/muted-text';
-import { PasswordTextField } from '@/components/ui/password-text-field';
+import { PasswordConfirmationFields } from '@/components/ui/password-confirmation-fields';
 import { ScreenShell } from '@/components/ui/screen-shell';
 import { TextLink } from '@/components/ui/text-link';
 import { LOGIN_ROUTE, VERIFY_EMAIL_ROUTE } from '@/constants/routes';
@@ -31,6 +31,7 @@ export default function RegisterScreen() {
       lastName: '',
       email: '',
       password: '',
+      confirmPassword: '',
     },
   });
 
@@ -76,14 +77,14 @@ export default function RegisterScreen() {
     };
   }, [isOffline, registerMutation.isPending, router]);
 
-  const handleRegister = handleSubmit(async (values) => {
+  const handleRegister = handleSubmit(async ({ confirmPassword: _confirmPassword, ...request }) => {
     if (isOffline) {
-      await enqueuePendingRegister(values);
+      await enqueuePendingRegister(request);
       setSnackbarMessage('Inscription en attente de connexion');
       router.replace({
         pathname: VERIFY_EMAIL_ROUTE,
         params: {
-          email: values.email,
+          email: request.email,
           pending: '1',
         },
       } as Href);
@@ -91,11 +92,11 @@ export default function RegisterScreen() {
     }
 
     try {
-      await registerMutation.mutateAsync(values);
+      await registerMutation.mutateAsync(request);
       router.replace({
         pathname: VERIFY_EMAIL_ROUTE,
         params: {
-          email: values.email,
+          email: request.email,
         },
       } as Href);
     } catch (error) {
@@ -104,7 +105,15 @@ export default function RegisterScreen() {
   });
 
   return (
-    <ScreenShell title="Inscription" subtitle="Cree ton compte PantryFlow.">
+    <ScreenShell
+      title="Inscription"
+      subtitle="Cree ton compte PantryFlow."
+      scrollable
+      overlay={
+        <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4000}>
+          {snackbarMessage}
+        </Snackbar>
+      }>
       <Controller
         control={control}
         name="firstName"
@@ -159,23 +168,7 @@ export default function RegisterScreen() {
         {formState.errors.email?.message}
       </HelperText>
 
-      <Controller
-        control={control}
-        name="password"
-        render={({ field: { onChange, onBlur, value } }) => (
-          <PasswordTextField
-            label="Mot de passe"
-            autoCapitalize="none"
-            value={value}
-            onBlur={onBlur}
-            onChangeText={onChange}
-            error={Boolean(formState.errors.password)}
-          />
-        )}
-      />
-      <HelperText type="error" visible={Boolean(formState.errors.password)}>
-        {formState.errors.password?.message}
-      </HelperText>
+      <PasswordConfirmationFields control={control} passwordName="password" confirmationName="confirmPassword" />
 
       <Button mode="contained" onPress={() => void handleRegister()} loading={registerMutation.isPending}>
         Creer le compte
@@ -191,9 +184,6 @@ export default function RegisterScreen() {
         <TextLink href={LOGIN_ROUTE}>J&apos;ai deja un compte</TextLink>
       </View>
 
-      <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4000}>
-        {snackbarMessage}
-      </Snackbar>
     </ScreenShell>
   );
 }

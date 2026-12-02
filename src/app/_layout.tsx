@@ -14,7 +14,8 @@ export default function RootLayout() {
       client={queryClient}
       persistOptions={{
         persister: queryPersister,
-        buster: 'v1',
+        // v2 : les réponses en cache sont désormais l'enveloppe { data, status, headers }.
+        buster: 'v2',
         maxAge: CACHE_MAX_AGE,
       }}>
       <SafeAreaProvider>
