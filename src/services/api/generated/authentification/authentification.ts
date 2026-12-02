@@ -27,6 +27,8 @@ import type {
 import type {
   AuthResponse,
   ConfirmEmailRequest,
+  ExchangeOAuth2Code200,
+  ExchangeOAuth2CodeParams,
   ForgotPasswordRequest,
   LinkDecisionRequest,
   LoginRequest,
@@ -904,10 +906,128 @@ export function useRedirectToGoogle<TData = Awaited<ReturnType<typeof redirectTo
 
 
 /**
- * @summary Callback Google : crée/relie le compte et retourne les jetons
+ * @summary Échanger le code reçu via le deep link mobile contre les jetons (ou une demande de liaison de compte)
+ */
+export type exchangeOAuth2CodeResponse200 = {
+  data: ExchangeOAuth2Code200
+  status: 200
+}
+    
+export type exchangeOAuth2CodeResponseSuccess = (exchangeOAuth2CodeResponse200) & {
+  headers: Headers;
+};
+;
+
+export type exchangeOAuth2CodeResponse = (exchangeOAuth2CodeResponseSuccess)
+
+export const getExchangeOAuth2CodeUrl = (params: ExchangeOAuth2CodeParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/oauth2/exchange?${stringifiedParams}` : `/api/auth/oauth2/exchange`
+}
+
+export const exchangeOAuth2Code = async (params: ExchangeOAuth2CodeParams, options?: RequestInit): Promise<exchangeOAuth2CodeResponse> => {
+  
+  return apiFetch<exchangeOAuth2CodeResponse>(getExchangeOAuth2CodeUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+
+
+export const getExchangeOAuth2CodeQueryKey = (params?: ExchangeOAuth2CodeParams,) => {
+    return [
+    `/api/auth/oauth2/exchange`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getExchangeOAuth2CodeQueryOptions = <TData = Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError = unknown>(params: ExchangeOAuth2CodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExchangeOAuth2CodeQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exchangeOAuth2Code>>> = ({ signal }) => exchangeOAuth2Code(params, { signal, ...requestOptions });
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExchangeOAuth2CodeQueryResult = NonNullable<Awaited<ReturnType<typeof exchangeOAuth2Code>>>
+export type ExchangeOAuth2CodeQueryError = unknown
+
+
+export function useExchangeOAuth2Code<TData = Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError = unknown>(
+ params: ExchangeOAuth2CodeParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exchangeOAuth2Code>>,
+          TError,
+          Awaited<ReturnType<typeof exchangeOAuth2Code>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExchangeOAuth2Code<TData = Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError = unknown>(
+ params: ExchangeOAuth2CodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exchangeOAuth2Code>>,
+          TError,
+          Awaited<ReturnType<typeof exchangeOAuth2Code>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExchangeOAuth2Code<TData = Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError = unknown>(
+ params: ExchangeOAuth2CodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Échanger le code reçu via le deep link mobile contre les jetons (ou une demande de liaison de compte)
+ */
+
+export function useExchangeOAuth2Code<TData = Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError = unknown>(
+ params: ExchangeOAuth2CodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExchangeOAuth2CodeQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+/**
+ * @summary Callback Google : crée/relie le compte puis redirige vers le deep link de l'app mobile avec un code d'échange
  */
 export type oauth2CallbackResponse200 = {
-  data: LoginResponse
+  data: void
   status: 200
 }
     
@@ -995,7 +1115,7 @@ export function useOauth2Callback<TData = Awaited<ReturnType<typeof oauth2Callba
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Callback Google : crée/relie le compte et retourne les jetons
+ * @summary Callback Google : crée/relie le compte puis redirige vers le deep link de l'app mobile avec un code d'échange
  */
 
 export function useOauth2Callback<TData = Awaited<ReturnType<typeof oauth2Callback>>, TError = unknown>(
