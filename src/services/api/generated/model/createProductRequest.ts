@@ -9,7 +9,7 @@
 export interface CreateProductRequest {
   /** @minLength 1 */
   name: string;
-  categoryId: string;
+  categoryId?: string;
   quantityTypeId: string;
   baseUnitId: string;
 }
