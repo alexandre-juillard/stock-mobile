@@ -291,7 +291,7 @@ export default function StockItemFormScreen() {
       await uploadProductPhotoMutation.mutateAsync({
         id: targetProductId,
         data: {
-          file: await toUploadFile(photo, 'photo'),
+          file: toUploadFile(photo),
         },
       });
     },

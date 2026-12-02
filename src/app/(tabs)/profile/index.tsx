@@ -95,7 +95,7 @@ function validateProfileForm(values: ProfileFormValues): ProfileFieldErrors {
 }
 
 async function toAvatarFile(selection: PendingAvatarSelection): Promise<Blob> {
-  return toUploadFile(selection, 'avatar');
+  return toUploadFile(selection);
 }
 
 export default function ProfileScreen() {
