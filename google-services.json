@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "757955932387",
+    "project_id": "pantryflow-178cd",
+    "storage_bucket": "pantryflow-178cd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:757955932387:android:b860f6e609f333f0d915d6",
+        "android_client_info": {
+          "package_name": "fr.stockshop.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAfefEkA50tMIdYzduz-j87NmY8W-n5Yk8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
