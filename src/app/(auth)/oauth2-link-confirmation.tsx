@@ -40,10 +40,13 @@ export default function OAuth2LinkConfirmationScreen() {
         throw new Error(t('auth.login.missingTokens'));
       }
 
-      await setSession({
-        accessToken: tokens.accessToken,
-        refreshToken: tokens.refreshToken,
-      });
+      await setSession(
+        {
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+        },
+        tokens.user?.id
+      );
 
       router.replace(STOCK_ROUTE);
     },

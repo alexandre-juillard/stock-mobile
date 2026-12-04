@@ -15,10 +15,10 @@ import type {
   LoginResponse,
   RegisterRequest,
   ResendConfirmationRequest,
-  UserResponse,
 } from '@/services/api/generated/model';
 import i18n from '@/i18n';
 import { apiFetch, getApiBaseUrl } from '@/services/api/http-client';
+import { createPkcePair } from '@/services/auth/pkce';
 
 // Deep link de retour après Google. Par défaut, Linking.createURL donne
 // `stockshop://oauth2/callback` dans un build de l'app et `exp://<ip>:8081/--/oauth2/callback`
@@ -66,16 +66,18 @@ function isLoginResponse(value: unknown): value is LoginResponse {
   return typeof payload.accessToken === 'string' && typeof payload.refreshToken === 'string';
 }
 
-function isUserResponse(value: unknown): value is UserResponse {
-  return typeof value === 'object' && value !== null;
+
+function buildOAuthGoogleUrl(codeChallenge: string): string {
+  return `${getApiBaseUrl()}/api/auth/oauth2/google?code_challenge=${encodeURIComponent(codeChallenge)}`;
 }
 
-function buildOAuthGoogleUrl(): string {
-  return `${getApiBaseUrl()}/api/auth/oauth2/google`;
-}
-
-async function exchangeOAuthCode(code: string): Promise<OAuthExchangeResult> {
-  const response = await apiFetch<unknown>(`/api/auth/oauth2/exchange?code=${encodeURIComponent(code)}`);
+// Le code reçu par deep link n'est échangeable qu'avec le secret PKCE de cette instance de l'app
+// (voir pkce.ts) ; il part dans le corps d'une requête POST, jamais dans une URL.
+async function exchangeOAuthCode(code: string, codeVerifier: string): Promise<OAuthExchangeResult> {
+  const response = await apiFetch<unknown>('/api/auth/oauth2/exchange', {
+    method: 'POST',
+    body: JSON.stringify({ code, codeVerifier }),
+  });
   const payload = unwrapData(response as { data?: unknown } | unknown);
 
   if (isLinkRequiredResponse(payload)) {
@@ -119,15 +121,10 @@ export async function loginWithPassword(request: LoginRequest): Promise<LoginRes
   return payload;
 }
 
-export async function registerWithEmail(request: RegisterRequest): Promise<UserResponse> {
-  const response = await register(request);
-  const payload = unwrapData(response);
-
-  if (!isUserResponse(payload)) {
-    throw new Error(i18n.t('errors.unexpected'));
-  }
-
-  return payload;
+// L'API répond de la même façon que l'adresse soit libre ou déjà prise (son titulaire est alors
+// prévenu par email) : l'écran suivant invite simplement à consulter sa boîte mail.
+export async function registerWithEmail(request: RegisterRequest): Promise<void> {
+  await register(request);
 }
 
 export async function resendConfirmationEmail(request: ResendConfirmationRequest): Promise<void> {
@@ -152,7 +149,8 @@ export async function resolveOAuth2LinkDecisionWithTokens(
 }
 
 export async function loginWithGoogle(): Promise<OAuthExchangeResult> {
-  const authUrl = buildOAuthGoogleUrl();
+  const { codeVerifier, codeChallenge } = createPkcePair();
+  const authUrl = buildOAuthGoogleUrl(codeChallenge);
 
   const authResult = await WebBrowser.openAuthSessionAsync(authUrl, OAUTH_REDIRECT_URI);
 
@@ -166,6 +164,6 @@ export async function loginWithGoogle(): Promise<OAuthExchangeResult> {
 
   const code = extractOAuthCodeFromCallback(authResult.url);
 
-  return exchangeOAuthCode(code);
+  return exchangeOAuthCode(code, codeVerifier);
 }
 
