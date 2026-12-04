@@ -15,6 +15,7 @@ import { StockStatusBadge } from '@/components/ui/stock-status-badge';
 import { buildStockFormRoute, STOCK_ROUTE } from '@/constants/routes';
 import { radius, spacing } from '@/constants/theme';
 import { makeStyles } from '@/hooks/use-app-theme';
+import { useApiImageSource } from '@/hooks/use-api-image-source';
 import { useIsOffline } from '@/hooks/use-is-offline';
 import type { StockItemResponse } from '@/services/api/generated/model';
 import type {
@@ -191,6 +192,7 @@ export default function StockItemDetailScreen() {
 
   const photoUrl = stockItem?.product?.photoUrl;
   const photoUri = photoUrl ? resolveApiAssetUri(photoUrl) : null;
+  const photoSource = useApiImageSource(photoUri);
 
   const enqueueAction = useCallback(
     async (action: EnqueuePendingStockItemActionInput, message: string) => {
@@ -478,8 +480,8 @@ export default function StockItemDetailScreen() {
           <Card mode="outlined" style={styles.outlinedCard}>
             <Card.Content style={styles.photoContent}>
               <MutedText variant="labelLarge">{t('stock.photo')}</MutedText>
-              {photoUri ? (
-                <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="cover" />
+              {photoSource ? (
+                <Image source={photoSource} style={styles.photo} resizeMode="cover" />
               ) : (
                 <View style={styles.photoPlaceholder}>
                   <MaterialCommunityIcons name="image-off-outline" size={28} style={styles.placeholderIcon} />

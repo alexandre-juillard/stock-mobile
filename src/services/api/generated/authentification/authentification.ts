@@ -28,16 +28,17 @@ import type {
   AuthResponse,
   ConfirmEmailRequest,
   ExchangeOAuth2Code200,
-  ExchangeOAuth2CodeParams,
   ForgotPasswordRequest,
   LinkDecisionRequest,
   LoginRequest,
   LoginResponse,
+  LogoutRequest,
+  OAuth2ExchangeRequest,
+  RedirectToGoogleParams,
   RefreshTokenRequest,
   RegisterRequest,
   ResendConfirmationRequest,
-  ResetPasswordRequest,
-  UserResponse
+  ResetPasswordRequest
 } from '.././model';
 
 import { apiFetch } from '../../http-client';
@@ -214,10 +215,10 @@ export const useResendConfirmation = <TError = unknown,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary Créer un compte utilisateur (rôle USER par défaut, inactif jusqu'à confirmation par email)
+ * @summary Créer un compte utilisateur (inactif jusqu'à confirmation par email). Réponse identique si l'adresse a déjà un compte : son titulaire est alors prévenu par email
  */
 export type registerResponse200 = {
-  data: UserResponse
+  data: void
   status: 200
 }
     
@@ -281,7 +282,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RegisterMutationError = unknown
 
     /**
- * @summary Créer un compte utilisateur (rôle USER par défaut, inactif jusqu'à confirmation par email)
+ * @summary Créer un compte utilisateur (inactif jusqu'à confirmation par email). Réponse identique si l'adresse a déjà un compte : son titulaire est alors prévenu par email
  */
 export const useRegister = <TError = unknown,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof register>>, TError,{data: RegisterRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -463,7 +464,90 @@ export const useResolveOAuth2LinkDecision = <TError = unknown,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary Révoquer un refresh token (déconnexion)
+ * @summary Échanger le code reçu via le deep link mobile, avec le secret PKCE, contre les jetons (ou une demande de liaison de compte)
+ */
+export type exchangeOAuth2CodeResponse200 = {
+  data: ExchangeOAuth2Code200
+  status: 200
+}
+    
+export type exchangeOAuth2CodeResponseSuccess = (exchangeOAuth2CodeResponse200) & {
+  headers: Headers;
+};
+;
+
+export type exchangeOAuth2CodeResponse = (exchangeOAuth2CodeResponseSuccess)
+
+export const getExchangeOAuth2CodeUrl = () => {
+
+
+  
+
+  return `/api/auth/oauth2/exchange`
+}
+
+export const exchangeOAuth2Code = async (oAuth2ExchangeRequest: OAuth2ExchangeRequest, options?: RequestInit): Promise<exchangeOAuth2CodeResponse> => {
+  
+  return apiFetch<exchangeOAuth2CodeResponse>(getExchangeOAuth2CodeUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      oAuth2ExchangeRequest,)
+  }
+);}
+
+
+
+
+export const getExchangeOAuth2CodeMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError,{data: OAuth2ExchangeRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError,{data: OAuth2ExchangeRequest}, TContext> => {
+
+const mutationKey = ['exchangeOAuth2Code'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exchangeOAuth2Code>>, {data: OAuth2ExchangeRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  exchangeOAuth2Code(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExchangeOAuth2CodeMutationResult = NonNullable<Awaited<ReturnType<typeof exchangeOAuth2Code>>>
+    export type ExchangeOAuth2CodeMutationBody = OAuth2ExchangeRequest
+    export type ExchangeOAuth2CodeMutationError = unknown
+
+    /**
+ * @summary Échanger le code reçu via le deep link mobile, avec le secret PKCE, contre les jetons (ou une demande de liaison de compte)
+ */
+export const useExchangeOAuth2Code = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError,{data: OAuth2ExchangeRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof exchangeOAuth2Code>>,
+        TError,
+        {data: OAuth2ExchangeRequest},
+        TContext
+      > => {
+
+      const mutationOptions = getExchangeOAuth2CodeMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Révoquer un refresh token (déconnexion) et désenregistrer le jeton push de l'appareil
  */
 export type logoutResponse200 = {
   data: void
@@ -485,7 +569,7 @@ export const getLogoutUrl = () => {
   return `/api/auth/logout`
 }
 
-export const logout = async (refreshTokenRequest: RefreshTokenRequest, options?: RequestInit): Promise<logoutResponse> => {
+export const logout = async (logoutRequest: LogoutRequest, options?: RequestInit): Promise<logoutResponse> => {
   
   return apiFetch<logoutResponse>(getLogoutUrl(),
   {      
@@ -493,7 +577,7 @@ export const logout = async (refreshTokenRequest: RefreshTokenRequest, options?:
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      refreshTokenRequest,)
+      logoutRequest,)
   }
 );}
 
@@ -501,8 +585,8 @@ export const logout = async (refreshTokenRequest: RefreshTokenRequest, options?:
 
 
 export const getLogoutMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,{data: RefreshTokenRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,{data: RefreshTokenRequest}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,{data: LogoutRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,{data: LogoutRequest}, TContext> => {
 
 const mutationKey = ['logout'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -514,7 +598,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof logout>>, {data: RefreshTokenRequest}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof logout>>, {data: LogoutRequest}> = (props) => {
           const {data} = props ?? {};
 
           return  logout(data,requestOptions)
@@ -526,18 +610,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type LogoutMutationResult = NonNullable<Awaited<ReturnType<typeof logout>>>
-    export type LogoutMutationBody = RefreshTokenRequest
+    export type LogoutMutationBody = LogoutRequest
     export type LogoutMutationError = unknown
 
     /**
- * @summary Révoquer un refresh token (déconnexion)
+ * @summary Révoquer un refresh token (déconnexion) et désenregistrer le jeton push de l'appareil
  */
 export const useLogout = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,{data: RefreshTokenRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError,{data: LogoutRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof logout>>,
         TError,
-        {data: RefreshTokenRequest},
+        {data: LogoutRequest},
         TContext
       > => {
 
@@ -795,7 +879,7 @@ export const useConfirmEmail = <TError = unknown,
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * @summary Rediriger (302) vers la page de consentement Google
+ * @summary Rediriger (302) vers la page de consentement Google. Exige code_challenge : empreinte S256 (base64url) du secret PKCE de l'app
  */
 export type redirectToGoogleResponse200 = {
   data: void
@@ -809,17 +893,24 @@ export type redirectToGoogleResponseSuccess = (redirectToGoogleResponse200) & {
 
 export type redirectToGoogleResponse = (redirectToGoogleResponseSuccess)
 
-export const getRedirectToGoogleUrl = () => {
+export const getRedirectToGoogleUrl = (params?: RedirectToGoogleParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
-  
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/auth/oauth2/google`
+  return stringifiedParams.length > 0 ? `/api/auth/oauth2/google?${stringifiedParams}` : `/api/auth/oauth2/google`
 }
 
-export const redirectToGoogle = async ( options?: RequestInit): Promise<redirectToGoogleResponse> => {
+export const redirectToGoogle = async (params?: RedirectToGoogleParams, options?: RequestInit): Promise<redirectToGoogleResponse> => {
   
-  return apiFetch<redirectToGoogleResponse>(getRedirectToGoogleUrl(),
+  return apiFetch<redirectToGoogleResponse>(getRedirectToGoogleUrl(params),
   {      
     ...options,
     method: 'GET'
@@ -832,23 +923,23 @@ export const redirectToGoogle = async ( options?: RequestInit): Promise<redirect
 
 
 
-export const getRedirectToGoogleQueryKey = () => {
+export const getRedirectToGoogleQueryKey = (params?: RedirectToGoogleParams,) => {
     return [
-    `/api/auth/oauth2/google`
+    `/api/auth/oauth2/google`, ...(params ? [params]: [])
     ] as const;
     }
 
     
-export const getRedirectToGoogleQueryOptions = <TData = Awaited<ReturnType<typeof redirectToGoogle>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof redirectToGoogle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getRedirectToGoogleQueryOptions = <TData = Awaited<ReturnType<typeof redirectToGoogle>>, TError = unknown>(params?: RedirectToGoogleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof redirectToGoogle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getRedirectToGoogleQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getRedirectToGoogleQueryKey(params);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof redirectToGoogle>>> = ({ signal }) => redirectToGoogle({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof redirectToGoogle>>> = ({ signal }) => redirectToGoogle(params, { signal, ...requestOptions });
 
       
 
@@ -862,7 +953,7 @@ export type RedirectToGoogleQueryError = unknown
 
 
 export function useRedirectToGoogle<TData = Awaited<ReturnType<typeof redirectToGoogle>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof redirectToGoogle>>, TError, TData>> & Pick<
+ params: undefined |  RedirectToGoogleParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof redirectToGoogle>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof redirectToGoogle>>,
           TError,
@@ -872,7 +963,7 @@ export function useRedirectToGoogle<TData = Awaited<ReturnType<typeof redirectTo
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useRedirectToGoogle<TData = Awaited<ReturnType<typeof redirectToGoogle>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof redirectToGoogle>>, TError, TData>> & Pick<
+ params?: RedirectToGoogleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof redirectToGoogle>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof redirectToGoogle>>,
           TError,
@@ -882,137 +973,19 @@ export function useRedirectToGoogle<TData = Awaited<ReturnType<typeof redirectTo
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useRedirectToGoogle<TData = Awaited<ReturnType<typeof redirectToGoogle>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof redirectToGoogle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: RedirectToGoogleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof redirectToGoogle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Rediriger (302) vers la page de consentement Google
+ * @summary Rediriger (302) vers la page de consentement Google. Exige code_challenge : empreinte S256 (base64url) du secret PKCE de l'app
  */
 
 export function useRedirectToGoogle<TData = Awaited<ReturnType<typeof redirectToGoogle>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof redirectToGoogle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: RedirectToGoogleParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof redirectToGoogle>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getRedirectToGoogleQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
-
-  return query;
-}
-
-
-
-/**
- * @summary Échanger le code reçu via le deep link mobile contre les jetons (ou une demande de liaison de compte)
- */
-export type exchangeOAuth2CodeResponse200 = {
-  data: ExchangeOAuth2Code200
-  status: 200
-}
-    
-export type exchangeOAuth2CodeResponseSuccess = (exchangeOAuth2CodeResponse200) & {
-  headers: Headers;
-};
-;
-
-export type exchangeOAuth2CodeResponse = (exchangeOAuth2CodeResponseSuccess)
-
-export const getExchangeOAuth2CodeUrl = (params: ExchangeOAuth2CodeParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString())
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/auth/oauth2/exchange?${stringifiedParams}` : `/api/auth/oauth2/exchange`
-}
-
-export const exchangeOAuth2Code = async (params: ExchangeOAuth2CodeParams, options?: RequestInit): Promise<exchangeOAuth2CodeResponse> => {
-  
-  return apiFetch<exchangeOAuth2CodeResponse>(getExchangeOAuth2CodeUrl(params),
-  {      
-    ...options,
-    method: 'GET'
-    
-    
-  }
-);}
-
-
-
-
-
-export const getExchangeOAuth2CodeQueryKey = (params?: ExchangeOAuth2CodeParams,) => {
-    return [
-    `/api/auth/oauth2/exchange`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getExchangeOAuth2CodeQueryOptions = <TData = Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError = unknown>(params: ExchangeOAuth2CodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getExchangeOAuth2CodeQueryKey(params);
-
-  
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof exchangeOAuth2Code>>> = ({ signal }) => exchangeOAuth2Code(params, { signal, ...requestOptions });
-
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ExchangeOAuth2CodeQueryResult = NonNullable<Awaited<ReturnType<typeof exchangeOAuth2Code>>>
-export type ExchangeOAuth2CodeQueryError = unknown
-
-
-export function useExchangeOAuth2Code<TData = Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError = unknown>(
- params: ExchangeOAuth2CodeParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof exchangeOAuth2Code>>,
-          TError,
-          Awaited<ReturnType<typeof exchangeOAuth2Code>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExchangeOAuth2Code<TData = Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError = unknown>(
- params: ExchangeOAuth2CodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof exchangeOAuth2Code>>,
-          TError,
-          Awaited<ReturnType<typeof exchangeOAuth2Code>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useExchangeOAuth2Code<TData = Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError = unknown>(
- params: ExchangeOAuth2CodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Échanger le code reçu via le deep link mobile contre les jetons (ou une demande de liaison de compte)
- */
-
-export function useExchangeOAuth2Code<TData = Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError = unknown>(
- params: ExchangeOAuth2CodeParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exchangeOAuth2Code>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getExchangeOAuth2CodeQueryOptions(params,options)
+  const queryOptions = getRedirectToGoogleQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

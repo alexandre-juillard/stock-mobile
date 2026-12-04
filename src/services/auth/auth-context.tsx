@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { queryClient } from '@/services/api/query-client';
+import { claimUserScopedData } from '@/services/session/clear-user-data';
 
 import { onSessionRefreshed, onUnauthorized } from './auth-events';
 import { clearTokens, getAccessToken, getRefreshToken, setTokens, type AuthTokens } from './token-storage';
@@ -18,7 +19,8 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   accessToken: string | null;
   refreshToken: string | null;
-  setSession: (tokens: AuthTokens) => Promise<void>;
+  /** `userId` : compte connecté, pour ne jamais rejouer les actions hors ligne d'un autre compte. */
+  setSession: (tokens: AuthTokens, userId?: string) => Promise<void>;
   clearSession: () => Promise<void>;
 }
 
@@ -47,7 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     bootstrapSession();
   }, []);
 
-  const setSession = useCallback(async (tokens: AuthTokens) => {
+  const setSession = useCallback(async (tokens: AuthTokens, userId?: string) => {
+    await claimUserScopedData(userId);
     await setTokens(tokens);
     setAccessToken(tokens.accessToken);
     setRefreshToken(tokens.refreshToken);

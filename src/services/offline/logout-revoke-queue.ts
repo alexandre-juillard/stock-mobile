@@ -9,14 +9,21 @@ import {
 interface PendingLogoutRevoke extends QueuedEntryMeta {
   revokeId: string;
   refreshToken: string;
+  /** Jeton push de l'appareil, désenregistré en même temps que la session est révoquée. */
+  pushToken?: string | null;
+}
+
+export interface LogoutRevokeRequest {
+  refreshToken: string;
+  pushToken?: string;
 }
 
 export type FlushPendingLogoutRevokesResult = QueueFlushResult;
 
 const queue = createPersistentQueue<PendingLogoutRevoke>('offline.auth.logout-revokes.v1');
 
-export async function enqueuePendingLogoutRevoke(refreshToken: string): Promise<void> {
-  const normalizedRefreshToken = refreshToken.trim();
+export async function enqueuePendingLogoutRevoke(request: LogoutRevokeRequest): Promise<void> {
+  const normalizedRefreshToken = request.refreshToken.trim();
   if (!normalizedRefreshToken) {
     return;
   }
@@ -24,6 +31,7 @@ export async function enqueuePendingLogoutRevoke(refreshToken: string): Promise<
   await queue.append({
     revokeId: createQueueEntryId(),
     refreshToken: normalizedRefreshToken,
+    pushToken: request.pushToken?.trim() || null,
     ...createQueuedEntryMeta(),
   });
 }
@@ -33,7 +41,9 @@ export async function getPendingLogoutRevokesCount(): Promise<number> {
 }
 
 export async function flushPendingLogoutRevokes(
-  sync: (refreshToken: string) => Promise<void>
+  sync: (request: LogoutRevokeRequest) => Promise<void>
 ): Promise<FlushPendingLogoutRevokesResult> {
-  return queue.flush((revoke) => sync(revoke.refreshToken));
+  return queue.flush((revoke) =>
+    sync({ refreshToken: revoke.refreshToken, pushToken: revoke.pushToken || undefined })
+  );
 }

@@ -76,8 +76,8 @@ export default function LoginScreen() {
     let isCancelled = false;
 
     async function flushQueuedLogoutRevokes() {
-      const result = await flushPendingLogoutRevokes(async (refreshToken) => {
-        await revokeRefreshToken({ refreshToken });
+      const result = await flushPendingLogoutRevokes(async (queuedRevoke) => {
+        await revokeRefreshToken(queuedRevoke);
       });
 
       if (isCancelled) {
@@ -113,10 +113,13 @@ export default function LoginScreen() {
         throw new Error(t('auth.login.missingTokens'));
       }
 
-      await setSession({
-        accessToken: loginResponse.accessToken,
-        refreshToken: loginResponse.refreshToken,
-      });
+      await setSession(
+        {
+          accessToken: loginResponse.accessToken,
+          refreshToken: loginResponse.refreshToken,
+        },
+        loginResponse.user?.id
+      );
       router.replace(STOCK_ROUTE);
     } catch (error) {
       setSnackbarMessage(mapErrorToUi(error).message);
@@ -144,10 +147,13 @@ export default function LoginScreen() {
         throw new Error(t('auth.login.missingTokens'));
       }
 
-      await setSession({
-        accessToken: exchangeResult.tokens.accessToken,
-        refreshToken: exchangeResult.tokens.refreshToken,
-      });
+      await setSession(
+        {
+          accessToken: exchangeResult.tokens.accessToken,
+          refreshToken: exchangeResult.tokens.refreshToken,
+        },
+        exchangeResult.tokens.user?.id
+      );
 
       router.replace(STOCK_ROUTE);
     } catch (error) {

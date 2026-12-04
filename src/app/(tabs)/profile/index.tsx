@@ -24,6 +24,7 @@ import { ScreenShell } from '@/components/ui/screen-shell';
 import { LOGIN_ROUTE, NOTIFICATIONS_ROUTE } from '@/constants/routes';
 import { spacing } from '@/constants/theme';
 import { makeStyles, useAppTheme } from '@/hooks/use-app-theme';
+import { useApiImageSource } from '@/hooks/use-api-image-source';
 import { useIsOffline } from '@/hooks/use-is-offline';
 import { logout as revokeRefreshToken } from '@/services/api/generated/authentification/authentification';
 import {
@@ -38,6 +39,7 @@ import {
 import { resolveApiAssetUri } from '@/services/api/http-client';
 import { invalidateProfileQueries } from '@/services/api/query-invalidations';
 import { useAuth } from '@/services/auth/auth-context';
+import { clearUserScopedData, getStoredPushToken } from '@/services/session/clear-user-data';
 import { applyProfileThemeOptimistically } from '@/services/theme/app-theme-provider';
 import {
   enqueuePendingLogoutRevoke,
@@ -46,7 +48,6 @@ import {
 } from '@/services/offline/logout-revoke-queue';
 import { shouldQueueAfterError } from '@/services/offline/offline-queue';
 import {
-  clearPendingProfileMutations,
   enqueuePendingProfileMutation,
   flushPendingProfileMutations,
   getPendingProfileMutationsCount,
@@ -220,8 +221,8 @@ export default function ProfileScreen() {
         },
       });
 
-      const logoutResult = await flushPendingLogoutRevokes(async (queuedRefreshToken) => {
-        await revokeRefreshToken({ refreshToken: queuedRefreshToken });
+      const logoutResult = await flushPendingLogoutRevokes(async (queuedRevoke) => {
+        await revokeRefreshToken(queuedRevoke);
       });
 
       await Promise.all([refreshPendingProfileMutationsCount(), refreshPendingLogoutRevokesCount()]);
@@ -571,21 +572,28 @@ export default function ProfileScreen() {
     setIsLoggingOut(true);
 
     try {
-      if (isOffline && refreshToken) {
-        await enqueuePendingLogoutRevoke(refreshToken);
+      // Le jeton push part avec la révocation (immédiate ou différée) : l'API le désenregistre,
+      // l'appareil ne reçoit plus les notifications de ce compte.
+      const pushToken = await getStoredPushToken();
+      const revokeRequest = refreshToken ? { refreshToken, pushToken: pushToken ?? undefined } : null;
+
+      if (isOffline && revokeRequest) {
+        await enqueuePendingLogoutRevoke(revokeRequest);
       }
 
-      if (!isOffline && refreshToken) {
+      if (!isOffline && revokeRequest) {
         try {
-          await revokeRefreshToken({ refreshToken });
+          await revokeRefreshToken(revokeRequest);
         } catch (error) {
           if (shouldQueueAfterError(error)) {
-            await enqueuePendingLogoutRevoke(refreshToken);
+            await enqueuePendingLogoutRevoke(revokeRequest);
           }
         }
       }
 
-      await Promise.all([clearPendingProfileMutations(), clearSession()]);
+      // Toutes les données du compte sur l'appareil (actions hors ligne en attente, préférences
+      // push, cache) : elles ne doivent pas être rejouées ni affichées pour le compte suivant.
+      await Promise.all([clearUserScopedData(), clearSession()]);
       queryClient.clear();
       router.replace(LOGIN_ROUTE);
     } finally {
@@ -622,7 +630,7 @@ export default function ProfileScreen() {
     }
 
     // Le compte n'existe plus côté API : la session et les actions en attente sont caduques.
-    await Promise.all([clearPendingProfileMutations(), clearSession()]);
+    await Promise.all([clearUserScopedData(), clearSession()]);
     queryClient.clear();
     setIsDeleteAccountDialogVisible(false);
     setIsDeletingAccount(false);
@@ -649,6 +657,7 @@ export default function ProfileScreen() {
 
   const displayAvatarUri =
     avatarPreviewUri ?? (profile?.avatarUrl ? resolveApiAssetUri(profile.avatarUrl) : null);
+  const displayAvatarSource = useApiImageSource(displayAvatarUri);
 
   const isRefreshing = profileQuery.isFetching || isSyncingQueue;
   const disableProfileActions = isBusy || (profileQuery.isLoading && !profile);
@@ -689,8 +698,8 @@ export default function ProfileScreen() {
           <Card.Content style={styles.identityCardContent}>
             <View style={styles.identityRow}>
               <View style={styles.avatarContainer}>
-                {displayAvatarUri ? (
-                  <Image source={{ uri: displayAvatarUri }} style={styles.avatarImage} />
+                {displayAvatarSource ? (
+                  <Image source={displayAvatarSource} style={styles.avatarImage} />
                 ) : (
                   <MaterialCommunityIcons name="account-outline" size={36} style={styles.avatarIcon} />
                 )}
