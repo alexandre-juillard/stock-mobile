@@ -1,11 +1,21 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, RefreshControl, ScrollView, View } from 'react-native';
-import { Button, Card, Chip, HelperText, Snackbar, Text, TextInput } from 'react-native-paper';
+import {
+  Button,
+  Card,
+  Chip,
+  Dialog,
+  HelperText,
+  Portal,
+  Snackbar,
+  Text,
+  TextInput,
+} from 'react-native-paper';
 
 import { DangerButton } from '@/components/ui/danger-button';
 import { MutedText } from '@/components/ui/muted-text';
@@ -17,6 +27,7 @@ import { makeStyles, useAppTheme } from '@/hooks/use-app-theme';
 import { useIsOffline } from '@/hooks/use-is-offline';
 import { logout as revokeRefreshToken } from '@/services/api/generated/authentification/authentification';
 import {
+  deleteAccount,
   deleteAvatar,
   updateLocale,
   updateProfile,
@@ -139,6 +150,8 @@ export default function ProfileScreen() {
   const [isDeletingAvatar, setIsDeletingAvatar] = useState(false);
   const [isSyncingQueue, setIsSyncingQueue] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isDeleteAccountDialogVisible, setIsDeleteAccountDialogVisible] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   const hasAutoSyncedCurrentOnlineSessionRef = useRef(false);
 
@@ -161,7 +174,8 @@ export default function ProfileScreen() {
     isDeletingAvatar ||
     isSyncingQueue ||
     isPickingAvatar ||
-    isLoggingOut;
+    isLoggingOut ||
+    isDeletingAccount;
 
   const hasPendingActions = pendingProfileMutationsCount > 0 || pendingLogoutRevokesCount > 0;
 
@@ -522,6 +536,36 @@ export default function ProfileScreen() {
     }
   }, [clearSession, isLoggingOut, isOffline, queryClient, refreshToken, router]);
 
+  const handleDeleteAccount = useCallback(async () => {
+    if (isDeletingAccount) {
+      return;
+    }
+
+    if (isOffline) {
+      setIsDeleteAccountDialogVisible(false);
+      setSnackbarMessage(i18n.t('profile.deleteAccountOffline'));
+      return;
+    }
+
+    setIsDeletingAccount(true);
+
+    try {
+      await deleteAccount();
+    } catch (error) {
+      setIsDeletingAccount(false);
+      setIsDeleteAccountDialogVisible(false);
+      setSnackbarMessage(mapErrorToUi(error).message);
+      return;
+    }
+
+    // Le compte n'existe plus côté API : la session et les actions en attente sont caduques.
+    await Promise.all([clearPendingProfileMutations(), clearSession()]);
+    queryClient.clear();
+    setIsDeleteAccountDialogVisible(false);
+    setIsDeletingAccount(false);
+    router.replace({ pathname: LOGIN_ROUTE, params: { notice: 'account-deleted' } } as Href);
+  }, [clearSession, isDeletingAccount, isOffline, queryClient, router]);
+
   const displayName = useMemo(() => {
     const fullName = `${profileForm.firstName.trim()} ${profileForm.lastName.trim()}`.trim();
     return fullName || profile?.email || '';
@@ -757,10 +801,44 @@ export default function ProfileScreen() {
                 disabled={isBusy}>
                 {t('profile.logout')}
               </DangerButton>
+
+              <DangerButton
+                mode="outlined"
+                icon="account-remove-outline"
+                onPress={() => setIsDeleteAccountDialogVisible(true)}
+                disabled={isBusy}>
+                {t('profile.deleteAccount')}
+              </DangerButton>
             </View>
           </Card.Content>
         </Card>
       </ScrollView>
+
+      <Portal>
+        <Dialog
+          visible={isDeleteAccountDialogVisible}
+          onDismiss={() => {
+            if (!isDeletingAccount) {
+              setIsDeleteAccountDialogVisible(false);
+            }
+          }}>
+          <Dialog.Title>{t('profile.deleteAccountTitle')}</Dialog.Title>
+          <Dialog.Content>
+            <Text>{t('profile.deleteAccountBody')}</Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setIsDeleteAccountDialogVisible(false)} disabled={isDeletingAccount}>
+              {t('common.cancel')}
+            </Button>
+            <DangerButton
+              onPress={() => void handleDeleteAccount()}
+              loading={isDeletingAccount}
+              disabled={isDeletingAccount}>
+              {t('profile.deleteAccountConfirm')}
+            </DangerButton>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
 
       <Snackbar visible={Boolean(snackbarMessage)} onDismiss={() => setSnackbarMessage(null)} duration={4500}>
         {snackbarMessage}

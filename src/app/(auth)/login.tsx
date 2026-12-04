@@ -42,7 +42,9 @@ export default function LoginScreen() {
   const routeNotice =
     routeNoticeKey === 'reset-link-sent'
       ? t('auth.login.resetLinkSent')
-      : null;
+      : routeNoticeKey === 'account-deleted'
+        ? t('auth.login.accountDeleted')
+        : null;
 
   const displayedSnackbarMessage =
     snackbarMessage ?? (routeNotice && dismissedRouteNoticeKey !== routeNoticeKey ? routeNotice : null);
