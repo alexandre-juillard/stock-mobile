@@ -37,7 +37,6 @@ const en: Translations = {
     partiallySynced: '{{synced}} synced, {{pending}} still pending',
     failed_one: '{{count}} action could not be synced',
     failed_other: '{{count}} actions could not be synced',
-    registerPending: 'Sign-up waiting to be synced',
     forgotPasswordPending: 'Request waiting to be synced',
     resendPending: 'Resend waiting to be synced',
     linkDecisionPending: 'Decision waiting to be synced',
@@ -100,15 +99,16 @@ const en: Translations = {
       googleInterrupted: 'Google sign-in interrupted',
       googleMissingCode: 'Missing Google sign-in code',
       googleFailed: 'Google sign-in failed',
+      googleEmailNotVerified:
+        'Google does not confirm that this email address belongs to you. Sign in with your email and password.',
     },
     register: {
       title: 'Sign up',
       subtitle: 'Create your PantryFlow account.',
       submit: 'Create account',
       haveAccount: 'I already have an account',
-      synced: 'Sign-up synced',
-      queued: 'Sign-up waiting for a connection',
-      offlineHint: 'You are offline. If you submit, your sign-up will be synced automatically.',
+      offlineRequired: 'An internet connection is required to create an account.',
+      offlineHint: 'You are offline. A connection is required to create your account.',
     },
     forgot: {
       title: 'Forgot password',
@@ -120,8 +120,6 @@ const en: Translations = {
     verify: {
       title: 'Email verification',
       subtitle: 'Your account is almost ready.',
-      pendingSync:
-        'Sign-up waiting to be synced. As soon as the connection is back, the account will be created and a confirmation email will be sent to {{email}}.',
       sentBefore: 'A confirmation email has been sent to ',
       sentAfter: '. Click the link it contains to activate your account.',
       enterEmail: 'Enter your email address to receive a new activation link.',
@@ -362,6 +360,15 @@ const en: Translations = {
     deleteAccountBody:
       'Your account and all your data (stock, categories, recipes, shopping list, avatar) will be permanently deleted. This action cannot be undone.',
     deleteAccountConfirm: 'Delete permanently',
+    currentPassword: 'Current password',
+    currentPasswordRequired: 'Enter your current password',
+    confirmEmailChangeTitle: 'Confirm email change',
+    confirmEmailChangeBody:
+      'To protect your account, enter your current password. A notice will be sent to your previous address.',
+    confirm: 'Confirm',
+    emailChangeOffline: 'An internet connection is required to change your email address.',
+    emailChangeNoPassword:
+      'Your account was created with Google: first set a password via "Forgot password" to change your email address.',
     deleteAccountOffline: 'An internet connection is required to delete your account.',
   },
   notifications: {

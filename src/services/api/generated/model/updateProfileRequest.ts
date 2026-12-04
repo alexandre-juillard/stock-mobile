@@ -7,7 +7,16 @@
  */
 
 export interface UpdateProfileRequest {
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
   firstName?: string;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
   lastName?: string;
   email?: string;
+  currentPassword?: string;
 }

@@ -152,6 +152,11 @@ export default function ProfileScreen() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isDeleteAccountDialogVisible, setIsDeleteAccountDialogVisible] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('');
+  const [deleteAccountPasswordError, setDeleteAccountPasswordError] = useState<string | null>(null);
+  const [pendingEmailChange, setPendingEmailChange] = useState<ProfileFormValues | null>(null);
+  const [emailChangePassword, setEmailChangePassword] = useState('');
+  const [emailChangePasswordError, setEmailChangePasswordError] = useState<string | null>(null);
 
   const hasAutoSyncedCurrentOnlineSessionRef = useRef(false);
 
@@ -311,6 +316,27 @@ export default function ProfileScreen() {
 
     setProfileDraft(normalizedValues);
 
+    const isEmailChange =
+      Boolean(profile?.email) &&
+      normalizedValues.email.toLowerCase() !== (profile?.email ?? '').toLowerCase();
+
+    if (isEmailChange) {
+      // Changer d'email exige le mot de passe actuel : jamais mis en file hors ligne (le mot de
+      // passe resterait stocké sur l'appareil).
+      if (isOffline) {
+        setSnackbarMessage(i18n.t('profile.emailChangeOffline'));
+        return;
+      }
+      if (profile?.hasPassword === false) {
+        setSnackbarMessage(i18n.t('profile.emailChangeNoPassword'));
+        return;
+      }
+      setEmailChangePassword('');
+      setEmailChangePasswordError(null);
+      setPendingEmailChange(normalizedValues);
+      return;
+    }
+
     const actionInput: EnqueuePendingProfileMutationInput = {
       type: 'update_profile',
       payload: normalizedValues,
@@ -326,6 +352,7 @@ export default function ProfileScreen() {
     try {
       await updateProfile(normalizedValues);
       await invalidateProfileQueries(queryClient);
+      setProfileDraft(null);
       setSnackbarMessage(i18n.t('profile.saved'));
     } catch (error) {
       if (shouldQueueAfterError(error)) {
@@ -343,7 +370,37 @@ export default function ProfileScreen() {
     } finally {
       setIsSubmittingProfile(false);
     }
-  }, [enqueueProfileMutation, isOffline, profileForm, queryClient]);
+  }, [enqueueProfileMutation, isOffline, profile?.email, profile?.hasPassword, profileForm, queryClient]);
+
+  const handleConfirmEmailChange = useCallback(async () => {
+    if (!pendingEmailChange) {
+      return;
+    }
+    if (!emailChangePassword) {
+      setEmailChangePasswordError(i18n.t('profile.currentPasswordRequired'));
+      return;
+    }
+
+    setIsSubmittingProfile(true);
+
+    try {
+      await updateProfile({ ...pendingEmailChange, currentPassword: emailChangePassword });
+      await invalidateProfileQueries(queryClient);
+      setProfileDraft(null);
+      setPendingEmailChange(null);
+      setEmailChangePassword('');
+      setSnackbarMessage(i18n.t('profile.saved'));
+    } catch (error) {
+      const uiError = mapErrorToUi(error);
+      if (uiError.fieldErrors.email) {
+        setPendingEmailChange(null);
+        setProfileErrors({ email: uiError.fieldErrors.email });
+      }
+      setEmailChangePasswordError(uiError.message);
+    } finally {
+      setIsSubmittingProfile(false);
+    }
+  }, [emailChangePassword, pendingEmailChange, queryClient]);
 
   const handleSaveTheme = useCallback(async (theme: ProfileTheme) => {
     setThemeDraft(theme);
@@ -547,14 +604,20 @@ export default function ProfileScreen() {
       return;
     }
 
+    const requiresPassword = profile?.hasPassword !== false;
+    if (requiresPassword && !deleteAccountPassword) {
+      setDeleteAccountPasswordError(i18n.t('profile.currentPasswordRequired'));
+      return;
+    }
+
     setIsDeletingAccount(true);
 
     try {
-      await deleteAccount();
+      await deleteAccount(requiresPassword ? { currentPassword: deleteAccountPassword } : {});
     } catch (error) {
       setIsDeletingAccount(false);
-      setIsDeleteAccountDialogVisible(false);
-      setSnackbarMessage(mapErrorToUi(error).message);
+      // Mot de passe incorrect : la fenêtre reste ouverte pour une nouvelle saisie.
+      setDeleteAccountPasswordError(mapErrorToUi(error).message);
       return;
     }
 
@@ -563,8 +626,17 @@ export default function ProfileScreen() {
     queryClient.clear();
     setIsDeleteAccountDialogVisible(false);
     setIsDeletingAccount(false);
+    setDeleteAccountPassword('');
     router.replace({ pathname: LOGIN_ROUTE, params: { notice: 'account-deleted' } } as Href);
-  }, [clearSession, isDeletingAccount, isOffline, queryClient, router]);
+  }, [
+    clearSession,
+    deleteAccountPassword,
+    isDeletingAccount,
+    isOffline,
+    profile?.hasPassword,
+    queryClient,
+    router,
+  ]);
 
   const displayName = useMemo(() => {
     const fullName = `${profileForm.firstName.trim()} ${profileForm.lastName.trim()}`.trim();
@@ -805,7 +877,11 @@ export default function ProfileScreen() {
               <DangerButton
                 mode="outlined"
                 icon="account-remove-outline"
-                onPress={() => setIsDeleteAccountDialogVisible(true)}
+                onPress={() => {
+                  setDeleteAccountPassword('');
+                  setDeleteAccountPasswordError(null);
+                  setIsDeleteAccountDialogVisible(true);
+                }}
                 disabled={isBusy}>
                 {t('profile.deleteAccount')}
               </DangerButton>
@@ -823,8 +899,29 @@ export default function ProfileScreen() {
             }
           }}>
           <Dialog.Title>{t('profile.deleteAccountTitle')}</Dialog.Title>
-          <Dialog.Content>
+          <Dialog.Content style={styles.dialogContent}>
             <Text>{t('profile.deleteAccountBody')}</Text>
+            {profile?.hasPassword !== false ? (
+              <>
+                <TextInput
+                  mode="outlined"
+                  label={t('profile.currentPassword')}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoComplete="current-password"
+                  value={deleteAccountPassword}
+                  onChangeText={(value) => {
+                    setDeleteAccountPassword(value);
+                    setDeleteAccountPasswordError(null);
+                  }}
+                  error={Boolean(deleteAccountPasswordError)}
+                  disabled={isDeletingAccount}
+                />
+                <HelperText type="error" visible={Boolean(deleteAccountPasswordError)}>
+                  {deleteAccountPasswordError}
+                </HelperText>
+              </>
+            ) : null}
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setIsDeleteAccountDialogVisible(false)} disabled={isDeletingAccount}>
@@ -836,6 +933,47 @@ export default function ProfileScreen() {
               disabled={isDeletingAccount}>
               {t('profile.deleteAccountConfirm')}
             </DangerButton>
+          </Dialog.Actions>
+        </Dialog>
+
+        <Dialog
+          visible={Boolean(pendingEmailChange)}
+          onDismiss={() => {
+            if (!isSubmittingProfile) {
+              setPendingEmailChange(null);
+            }
+          }}>
+          <Dialog.Title>{t('profile.confirmEmailChangeTitle')}</Dialog.Title>
+          <Dialog.Content style={styles.dialogContent}>
+            <Text>{t('profile.confirmEmailChangeBody')}</Text>
+            <TextInput
+              mode="outlined"
+              label={t('profile.currentPassword')}
+              secureTextEntry
+              autoCapitalize="none"
+              autoComplete="current-password"
+              value={emailChangePassword}
+              onChangeText={(value) => {
+                setEmailChangePassword(value);
+                setEmailChangePasswordError(null);
+              }}
+              error={Boolean(emailChangePasswordError)}
+              disabled={isSubmittingProfile}
+            />
+            <HelperText type="error" visible={Boolean(emailChangePasswordError)}>
+              {emailChangePasswordError}
+            </HelperText>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setPendingEmailChange(null)} disabled={isSubmittingProfile}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              onPress={() => void handleConfirmEmailChange()}
+              loading={isSubmittingProfile}
+              disabled={isSubmittingProfile}>
+              {t('profile.confirm')}
+            </Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -906,6 +1044,9 @@ const useStyles = makeStyles(({ colors }) => ({
     gap: spacing.sm,
   },
   accountActions: {
+    gap: spacing.sm,
+  },
+  dialogContent: {
     gap: spacing.sm,
   },
 }));

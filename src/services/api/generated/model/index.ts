@@ -21,6 +21,7 @@ export * from './createProductRequest';
 export * from './createRecipeIngredientRequest';
 export * from './createRecipeRequest';
 export * from './createStockItemRequest';
+export * from './deleteAccountRequest';
 export * from './exchangeOAuth2Code200';
 export * from './exchangeOAuth2CodeParams';
 export * from './finishShoppingListItemResultResponse';
