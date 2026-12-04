@@ -21,7 +21,8 @@ import { DangerButton } from '@/components/ui/danger-button';
 import { MutedText } from '@/components/ui/muted-text';
 import { PendingSyncCard } from '@/components/ui/pending-sync-card';
 import { ScreenShell } from '@/components/ui/screen-shell';
-import { LOGIN_ROUTE, NOTIFICATIONS_ROUTE } from '@/constants/routes';
+import { CHANGE_PASSWORD_ROUTE, LOGIN_ROUTE, NOTIFICATIONS_ROUTE } from '@/constants/routes';
+import { NAME_MAX_LENGTH } from '@/utils/validation';
 import { spacing } from '@/constants/theme';
 import { makeStyles, useAppTheme } from '@/hooks/use-app-theme';
 import { useApiImageSource } from '@/hooks/use-api-image-source';
@@ -93,10 +94,14 @@ function validateProfileForm(values: ProfileFormValues): ProfileFieldErrors {
 
   if (!values.firstName.trim()) {
     errors.firstName = 'validation.firstNameRequired';
+  } else if (values.firstName.trim().length > NAME_MAX_LENGTH) {
+    errors.firstName = 'validation.firstNameTooLong';
   }
 
   if (!values.lastName.trim()) {
     errors.lastName = 'validation.lastNameRequired';
+  } else if (values.lastName.trim().length > NAME_MAX_LENGTH) {
+    errors.lastName = 'validation.lastNameTooLong';
   }
 
   if (!EMAIL_PATTERN.test(values.email.trim())) {
@@ -873,6 +878,16 @@ export default function ProfileScreen() {
               <Button mode="outlined" icon="bell-outline" onPress={() => router.push(NOTIFICATIONS_ROUTE)}>
                 {t('profile.notificationSettings')}
               </Button>
+
+              {profile?.hasPassword !== false ? (
+                <Button
+                  mode="outlined"
+                  icon="lock-reset"
+                  onPress={() => router.push(CHANGE_PASSWORD_ROUTE)}
+                  disabled={isBusy}>
+                  {t('profile.changePassword')}
+                </Button>
+              ) : null}
 
               <DangerButton
                 mode="contained"

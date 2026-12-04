@@ -14,13 +14,34 @@ export type LoginFormValues = z.infer<typeof loginSchema>;
 
 export const PASSWORD_MISMATCH_MESSAGE = 'validation.passwordMismatch';
 
-const newPasswordField = z.string().min(8, 'validation.passwordTooShort');
+/** Limite de BCrypt côté API : au-delà de 72 octets (UTF-8), le mot de passe serait tronqué. */
+export const PASSWORD_MAX_BYTES = 72;
+
+/** Taille des colonnes prénom et nom côté API. */
+export const NAME_MAX_LENGTH = 100;
+
+export function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
+
+const newPasswordField = z
+  .string()
+  .min(8, 'validation.passwordTooShort')
+  .refine((value) => utf8ByteLength(value) <= PASSWORD_MAX_BYTES, {
+    message: 'validation.passwordTooLong',
+  });
 const passwordConfirmationField = z.string().min(1, 'validation.passwordConfirmationRequired');
 
 export const registerSchema = z
   .object({
-    firstName: z.string().min(1, 'validation.firstNameRequired'),
-    lastName: z.string().min(1, 'validation.lastNameRequired'),
+    firstName: z
+      .string()
+      .min(1, 'validation.firstNameRequired')
+      .max(NAME_MAX_LENGTH, 'validation.firstNameTooLong'),
+    lastName: z
+      .string()
+      .min(1, 'validation.lastNameRequired')
+      .max(NAME_MAX_LENGTH, 'validation.lastNameTooLong'),
     email: z.string().email('validation.emailInvalid'),
     password: newPasswordField,
     confirmPassword: passwordConfirmationField,
@@ -31,6 +52,19 @@ export const registerSchema = z
   });
 
 export type RegisterFormValues = z.infer<typeof registerSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'profile.currentPasswordRequired'),
+    newPassword: newPasswordField,
+    confirmPassword: passwordConfirmationField,
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: PASSWORD_MISMATCH_MESSAGE,
+    path: ['confirmPassword'],
+  });
+
+export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
 
 export const resendConfirmationSchema = z.object({
   email: z.string().email('validation.emailInvalid'),

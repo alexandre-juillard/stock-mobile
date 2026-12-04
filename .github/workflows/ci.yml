@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "feature/**"
+      - main
+
+  pull_request:
+    branches:
+      - develop
+      - main
+
+  # Audit de sécurité hebdomadaire : de nouvelles vulnérabilités peuvent être publiées sur des
+  # dépendances déjà en place, sans aucun changement dans le dépôt.
+  schedule:
+    - cron: "0 6 * * 1" # tous les lundis à 06h00 UTC
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    # Vérifications du code : inutiles sur le déclenchement planifié (rien n'a changé).
+    if: github.event_name != 'schedule'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+  security-audit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Échoue sur toute vulnérabilité haute ou critique connue, y compris dans les outils de
+      # build (générateur du client API, bundler...) : ils s'exécutent sur les postes de
+      # développement et en CI. Les alertes modérées restent visibles dans le log sans bloquer.
+      - name: npm audit
+        run: npm audit --audit-level=high
