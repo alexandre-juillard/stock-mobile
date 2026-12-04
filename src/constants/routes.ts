@@ -12,6 +12,7 @@ export const CATEGORIES_ROUTE = '/(tabs)/stock/categories' as Href;
 export const RECIPES_ROUTE = '/(tabs)/recipes' as Href;
 export const RECIPE_FORM_ROUTE = '/(tabs)/recipes/form' as Href;
 export const NOTIFICATIONS_ROUTE = '/(tabs)/profile/notifications' as Href;
+export const CHANGE_PASSWORD_ROUTE = '/(tabs)/profile/change-password' as Href;
 
 export function buildStockItemRoute(stockItemId: string): Href {
   return `/(tabs)/stock/${stockItemId}` as Href;
