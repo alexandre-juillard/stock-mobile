@@ -14,4 +14,5 @@ export interface UserProfileResponse {
   avatarUrl?: string;
   theme?: string;
   expirationAlertDays?: number;
+  hasPassword?: boolean;
 }

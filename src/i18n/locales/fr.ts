@@ -35,7 +35,6 @@ const fr = {
     partiallySynced: '{{synced}} synchronisée(s), {{pending}} encore en attente',
     failed_one: "{{count}} action n'a pas pu être synchronisée",
     failed_other: "{{count}} actions n'ont pas pu être synchronisées",
-    registerPending: 'Inscription en attente de synchronisation',
     forgotPasswordPending: 'Demande en attente de synchronisation',
     resendPending: 'Renvoi en attente de synchronisation',
     linkDecisionPending: 'Décision en attente de synchronisation',
@@ -98,15 +97,16 @@ const fr = {
       googleInterrupted: 'Connexion Google interrompue',
       googleMissingCode: 'Code de connexion Google manquant',
       googleFailed: 'La connexion Google a échoué',
+      googleEmailNotVerified:
+        'Google ne confirme pas que cette adresse email t’appartient. Connecte-toi avec ton email et ton mot de passe.',
     },
     register: {
       title: 'Inscription',
       subtitle: 'Crée ton compte PantryFlow.',
       submit: 'Créer le compte',
       haveAccount: "J'ai déjà un compte",
-      synced: 'Inscription synchronisée',
-      queued: 'Inscription en attente de connexion',
-      offlineHint: 'Tu es hors ligne. Si tu valides, ton inscription sera synchronisée automatiquement.',
+      offlineRequired: 'Une connexion internet est nécessaire pour créer un compte.',
+      offlineHint: 'Tu es hors ligne. Une connexion est nécessaire pour créer ton compte.',
     },
     forgot: {
       title: 'Mot de passe oublié',
@@ -118,8 +118,6 @@ const fr = {
     verify: {
       title: 'Vérification de l’email',
       subtitle: 'Ton compte est presque prêt.',
-      pendingSync:
-        'Inscription en attente de synchronisation. Dès que la connexion revient, le compte sera créé et un email de confirmation sera envoyé à {{email}}.',
       sentBefore: 'Un email de confirmation a été envoyé à ',
       sentAfter: '. Clique sur le lien qu’il contient pour activer ton compte.',
       enterEmail: 'Saisis ton adresse email pour recevoir un nouveau lien d’activation.',
@@ -361,6 +359,15 @@ const fr = {
     deleteAccountBody:
       'Votre compte et toutes vos données (stock, catégories, recettes, liste de courses, avatar) seront définitivement supprimés. Cette action est irréversible.',
     deleteAccountConfirm: 'Supprimer définitivement',
+    currentPassword: 'Mot de passe actuel',
+    currentPasswordRequired: 'Saisis ton mot de passe actuel',
+    confirmEmailChangeTitle: 'Confirmer le changement d’email',
+    confirmEmailChangeBody:
+      'Pour protéger ton compte, saisis ton mot de passe actuel. Un email de prévenance sera envoyé à ton ancienne adresse.',
+    confirm: 'Confirmer',
+    emailChangeOffline: 'Une connexion internet est nécessaire pour changer d’adresse email.',
+    emailChangeNoPassword:
+      'Ton compte a été créé avec Google : définis d’abord un mot de passe via « Mot de passe oublié » pour changer d’adresse email.',
     deleteAccountOffline: 'Une connexion internet est nécessaire pour supprimer votre compte.',
   },
   notifications: {

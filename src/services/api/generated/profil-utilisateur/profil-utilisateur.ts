@@ -26,6 +26,7 @@ import type {
 
 import type {
   AvatarResponse,
+  DeleteAccountRequest,
   UpdateLocaleRequest,
   UpdateProfileRequest,
   UpdateSettingsRequest,
@@ -257,14 +258,15 @@ export const getDeleteAccountUrl = () => {
   return `/api/users/me`
 }
 
-export const deleteAccount = async ( options?: RequestInit): Promise<deleteAccountResponse> => {
+export const deleteAccount = async (deleteAccountRequest: DeleteAccountRequest, options?: RequestInit): Promise<deleteAccountResponse> => {
   
   return apiFetch<deleteAccountResponse>(getDeleteAccountUrl(),
   {      
     ...options,
-    method: 'DELETE'
-    
-    
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deleteAccountRequest,)
   }
 );}
 
@@ -272,8 +274,8 @@ export const deleteAccount = async ( options?: RequestInit): Promise<deleteAccou
 
 
 export const getDeleteAccountMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,{data: DeleteAccountRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,{data: DeleteAccountRequest}, TContext> => {
 
 const mutationKey = ['deleteAccount'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -285,10 +287,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAccount>>, void> = () => {
-          
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAccount>>, {data: DeleteAccountRequest}> = (props) => {
+          const {data} = props ?? {};
 
-          return  deleteAccount(requestOptions)
+          return  deleteAccount(data,requestOptions)
         }
 
         
@@ -297,18 +299,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type DeleteAccountMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAccount>>>
-    
+    export type DeleteAccountMutationBody = DeleteAccountRequest
     export type DeleteAccountMutationError = unknown
 
     /**
  * @summary Supprimer définitivement le compte connecté et toutes ses données
  */
 export const useDeleteAccount = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAccount>>, TError,{data: DeleteAccountRequest}, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteAccount>>,
         TError,
-        void,
+        {data: DeleteAccountRequest},
         TContext
       > => {
 

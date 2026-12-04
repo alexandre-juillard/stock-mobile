@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
@@ -16,7 +16,6 @@ import { LOGIN_ROUTE, VERIFY_EMAIL_ROUTE } from '@/constants/routes';
 import { spacing } from '@/constants/theme';
 import { useIsOffline } from '@/hooks/use-is-offline';
 import { registerWithEmail } from '@/services/auth/auth-api';
-import { enqueuePendingRegister, flushPendingRegister } from '@/services/offline/register-queue';
 import { mapErrorToUi } from '@/utils/error-mapper';
 import { registerSchema, type RegisterFormValues } from '@/utils/validation';
 
@@ -41,55 +40,10 @@ export default function RegisterScreen() {
     mutationFn: registerWithEmail,
   });
 
-  useEffect(() => {
-    if (isOffline || registerMutation.isPending) {
-      return;
-    }
-
-    let isCancelled = false;
-
-    async function syncPendingRegistration() {
-      const result = await flushPendingRegister(async (pendingRequest) => {
-        await registerWithEmail(pendingRequest);
-      });
-
-      if (isCancelled) {
-        return;
-      }
-
-      if (result.status === 'synced' && result.email) {
-        setSnackbarMessage(t('auth.register.synced'));
-        router.replace({
-          pathname: VERIFY_EMAIL_ROUTE,
-          params: {
-            email: result.email,
-          },
-        } as Href);
-      }
-
-      if (result.status === 'failed' && result.message) {
-        setSnackbarMessage(result.message);
-      }
-    }
-
-    syncPendingRegistration();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [isOffline, registerMutation.isPending, router, t]);
-
   const handleRegister = handleSubmit(async ({ confirmPassword: _confirmPassword, ...request }) => {
+    // Pas de mise en attente hors ligne : elle conserverait le mot de passe sur l'appareil.
     if (isOffline) {
-      await enqueuePendingRegister(request);
-      setSnackbarMessage(t('auth.register.queued'));
-      router.replace({
-        pathname: VERIFY_EMAIL_ROUTE,
-        params: {
-          email: request.email,
-          pending: '1',
-        },
-      } as Href);
+      setSnackbarMessage(t('auth.register.offlineRequired'));
       return;
     }
 

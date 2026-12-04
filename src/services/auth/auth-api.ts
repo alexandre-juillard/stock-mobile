@@ -93,6 +93,9 @@ function extractOAuthCodeFromCallback(url: string): string {
   const { queryParams } = Linking.parse(url);
 
   const error = queryParams?.error;
+  if (error === 'email_not_verified') {
+    throw new Error(i18n.t('auth.login.googleEmailNotVerified'));
+  }
   if (typeof error === 'string' && error.length > 0) {
     throw new Error(i18n.t('auth.login.googleFailed'));
   }

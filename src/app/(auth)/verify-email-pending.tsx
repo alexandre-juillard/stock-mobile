@@ -30,12 +30,9 @@ export default function VerifyEmailPendingScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{
-    pending?: string | string[];
     email?: string | string[];
   }>();
-  const pendingParam = getFirstRouteParam(params.pending) ?? '';
   const initialEmail = getFirstRouteParam(params.email) ?? '';
-  const isPendingSync = pendingParam === '1';
 
   const isOffline = useIsOffline();
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
@@ -138,9 +135,7 @@ export default function VerifyEmailPendingScreen() {
           {snackbarMessage}
         </Snackbar>
       }>
-      {isPendingSync ? (
-        <Text>{t('auth.verify.pendingSync', { email: initialEmail })}</Text>
-      ) : initialEmail ? (
+      {initialEmail ? (
         <Text>
           {t('auth.verify.sentBefore')}
           <Text style={styles.email}>{initialEmail}</Text>
