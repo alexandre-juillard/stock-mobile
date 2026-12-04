@@ -91,6 +91,7 @@ const fr = {
       offlineHint: 'Tu es hors ligne : la connexion nécessite Internet.',
       missingTokens: 'Jetons de connexion manquants',
       resetLinkSent: 'Si un compte existe pour cet email, un lien de réinitialisation vient d’être envoyé.',
+      accountDeleted: 'Votre compte a été supprimé. Un email de confirmation vous a été envoyé.',
       logoutSynced: 'Déconnexion précédente synchronisée.',
       logoutRevokeFailed: "Certaines sessions précédentes n'ont pas pu être révoquées.",
       googleCancelled: 'Connexion Google annulée',
@@ -355,6 +356,12 @@ const fr = {
     account: 'Compte',
     notificationSettings: 'Notifications',
     logout: 'Se déconnecter',
+    deleteAccount: 'Supprimer mon compte',
+    deleteAccountTitle: 'Supprimer votre compte ?',
+    deleteAccountBody:
+      'Votre compte et toutes vos données (stock, catégories, recettes, liste de courses, avatar) seront définitivement supprimés. Cette action est irréversible.',
+    deleteAccountConfirm: 'Supprimer définitivement',
+    deleteAccountOffline: 'Une connexion internet est nécessaire pour supprimer votre compte.',
   },
   notifications: {
     title: 'Notifications',

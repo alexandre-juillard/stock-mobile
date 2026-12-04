@@ -93,6 +93,7 @@ const en: Translations = {
       offlineHint: 'You are offline: signing in requires an Internet connection.',
       missingTokens: 'Missing sign-in tokens',
       resetLinkSent: 'If an account exists for this email, a reset link has just been sent.',
+      accountDeleted: 'Your account has been deleted. A confirmation email has been sent to you.',
       logoutSynced: 'Previous sign-out synced.',
       logoutRevokeFailed: 'Some previous sessions could not be revoked.',
       googleCancelled: 'Google sign-in cancelled',
@@ -356,6 +357,12 @@ const en: Translations = {
     account: 'Account',
     notificationSettings: 'Notifications',
     logout: 'Sign out',
+    deleteAccount: 'Delete my account',
+    deleteAccountTitle: 'Delete your account?',
+    deleteAccountBody:
+      'Your account and all your data (stock, categories, recipes, shopping list, avatar) will be permanently deleted. This action cannot be undone.',
+    deleteAccountConfirm: 'Delete permanently',
+    deleteAccountOffline: 'An internet connection is required to delete your account.',
   },
   notifications: {
     title: 'Notifications',
